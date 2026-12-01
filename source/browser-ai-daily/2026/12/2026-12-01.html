@@ -1,0 +1,39 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-01
+date: 2026-12-01 09:48:00
+---
+
+<p><strong>观察窗口：</strong>11 月 30 日 09:48—12 月 1 日 09:48（北京时间）；重要遗漏回溯七日。今日重点：稀疏 Attention 的原生位置重编号、跨层字典共享压缩、HTML 文档级隔离标准化。11/30 arXiv 公告的论文实际提交于 11/27 UTC；未将旧机制包装为首次发明。</p>
+<h2>今天最值得看</h2>
+<h3>1. RiRoPE：让稀疏 Attention 的位置编码与选择机制共同设计</h3>
+<p>11/27 UTC 提交，11/30 arXiv 公告。传统稀疏注意力保留原始序列的 Token 距离，即使只选少数 Key，也要处理极远的相对位置。<a href="https://arxiv.org/html/2611.37952v1">Native Position Reindexing for Sparse Attention</a> 在训练和推理时均按每个 Query 选中的 Token 的原有顺序重新编号，令相对距离由注意力预算而非完整序列长度决定。例如原位置 3、100、2000、5000 可映射为连续编号（机制示意）。与 StreamingLLM 仅在推理期重编号不同，模型训练时便适应该表示；与单纯改变稀疏选取策略不同，它改变位置表示本身。为避免每对 Q/K 重新旋转和物化，利用块结构或共享 KV 的多头复用旋转，并融合 Kernel；没有这些结构时仍可能不实用。</p>
+<table><thead><tr><th>作者 OLMo-3-7B 对照，64K</th><th>稀疏 RoPE + YaRN</th><th>RiRoPE</th></tr></thead><tbody><tr><td>RULER</td><td>74.10</td><td>80.24</td></tr><tr><td>HELMET</td><td>42.97</td><td>47.37</td></tr></tbody></table>
+<p>作者还报告在 512K（训练长度八倍）保留约九成 64K RULER 得分。训练涉及 8K、64K 各 50B Token 的继续预训练；不是现有模型无需训练的无损替换，也不证明手机能运行 512K 上下文。论文标为 work in progress，论文所列 GitHub 仓库本轮返回 404，代码公开状态未核实。<strong>新颖性：高；研究价值：高，端侧实测条件尚不具备。</strong>重点跟踪 Kernel、权重、KV Cache 与索引成本，以及浏览器长上下文的真实延迟与内存。<a href="https://arxiv.org/abs/2611.37952">原始论文</a>。</p>
+<h3>2. GeoGroup：多个模型层共享字典，同时保留各层激活特征</h3>
+<p>11/27 UTC 提交，11/30 公告。<a href="https://arxiv.org/html/2611.37838v1">GeoGroup</a> 不重新训练模型，将权重投影分解为共享字典与各自稀疏系数。以往池化激活统计会丢失各投影差异，GeoPair 则仅支持两两共享；新方法以矩阵无关的预条件共轭梯度求解共享字典，保留每个投影的激活统计，并可扩大共享组。在 Attention/MLP 投影名义压缩 40%、16 投影成组时，Llama-3-8B、Qwen3.5-9B 分别保留稠密模型七项任务平均分的 95.5% 和 97.7%，比 GeoPair 高 6.11、10.01 个百分点。</p>
+<table><thead><tr><th>Qwen3.8-27B，作者 batch=1，仅压缩 gate/up</th><th>全模型权重 GB</th><th>Decode ms/token</th></tr></thead><tbody><tr><td>Dense</td><td>53.79</td><td>49.168</td></tr><tr><td>GeoPair</td><td>41.78</td><td>40.830</td></tr><tr><td>GeoGroup G=16</td><td>42.29</td><td>43.571</td></tr></tbody></table>
+<p>GeoGroup 七项均分 74.04，Dense 为 74.37；此部署配置下权重减少 21%、全模型 Decode 1.13 倍，但不比 GeoPair 快。权重大小不是峰值内存。<strong>新颖性：中高；值得研究：高。</strong>与低比特量化不同，它利用跨层冗余，可与因子量化结合；建议关注小模型的稀疏算子、索引开销、真实 RSS、质量及能耗。没有独立复测，尚未核实完整公开实现。<a href="https://arxiv.org/abs/2611.37838">论文摘要</a>。</p>
+<h3>3. Document Isolation Policy：隔离边界下沉到 Document / Agent Cluster</h3>
+<p>11/25 七日补推，<a href="https://github.com/whatwg/html/pull/13326">WHATWG HTML #13326</a>（Draft）将已孵化的 Document-Isolation-Policy 和 Report-Only 响应头纳入 HTML 标准草案，另有 <a href="https://github.com/whatwg/fetch/pull/1981">Fetch #1981</a>。它允许单个文档选择跨源隔离，而非要求整个 browsing context group 均采用 COOP/COEP。草案把跨源隔离键落到 agent cluster；同源窗口也可能属于不同 agent cluster，因此同步 DOM/Window 访问检查必须验证 agent 是否匹配。Dedicated Worker 继承策略，其他 Worker 不继承；符合隔离策略的文档拟不再依赖嵌入方授予 cross-origin-isolated permission。<strong>新颖性：高（既有机制的标准化推进）；值得实测：非常高。</strong>PR 说明 Chromium 已实现，WebKit/Gecko 状态尚未确认，WPT 当前为 tentative，非跨引擎正式标准。建议在 Chromium 与 WebView 验证同源 iframe、弹窗、Dedicated Worker、SharedArrayBuffer、WASM 线程与跨源资源加载，并检查 report-only 报告。<a href="https://wicg.github.io/document-isolation-policy/">孵化设计</a>；<a href="https://github.com/web-platform-tests/wpt/tree/master/html/document-isolation-policy">WPT</a>。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>本期首次纳入（12/01）</th><th>原始日期、技术差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2611.37952">RiRoPE</a></td><td>11/27 提交、11/30 公告；稀疏位置编码与训练共同设计；研究预印本</td><td>代码/权重、算子效率、长上下文实际资源成本</td></tr><tr><td><a href="https://arxiv.org/abs/2611.37838">GeoGroup</a></td><td>11/27 提交、11/30 公告；跨层共享字典且保留投影特征；论文实验</td><td>低比特稀疏因子、Runtime 实现</td></tr><tr><td><a href="https://multiverse-benchmark.com/">MultiVerse</a></td><td>11/27 提交、11/30 公告；跨 Harness、业务状态及指令遵循的多维评估</td><td>隐藏测试、评估器复测、可迁移性</td></tr></tbody></table>
+<p>GitHub Trending 与近七日新建 WebGPU、浏览器引擎、推理 Runtime 的搜索未筛出证据充分的新仓库头条。既有实现移植、普通包装不按建库时间收录。</p>
+<h2>浏览器技术</h2>
+<p>重点是上文 Document Isolation Policy 的标准化草案，而不是新发明隔离机制。另跟踪 11/30 <a href="https://github.com/whatwg/html/pull/13350">WHATWG #13350</a>，讨论 moveBefore() 移动 style/link 时关联样式表的状态保留，开放 PR，不升级为重大首发。已检查 Chrome/Chromium Intent、WebKit、Mozilla、Edge、Opera、Brave、W3C、WHATWG、TC39 与 WebGPU 公开入口。其他同级新机制未核实。Opera 141、Firefox 字典压缩、PointerTimeline 已在近期日报报道；不重复。11/30 Igalia BCD 周报入口访问失败，兼容性渠道覆盖有限。</p>
+<h2>端侧 AI</h2>
+<p>除 RiRoPE 和 GeoGroup，11/27 提交、11/30 公告的 <a href="https://arxiv.org/abs/2611.37426">LinScaleLLM</a> 提出 SIMD CPU 私有 L1/L2 与四核共享 L3/DRAM 控制器的内存层级，并研究将预取距离与预取数量分离。作者在 Sniper 模拟器中测试 Llama-3.2-1B 的 llama.cpp Decode，报告 64 核相对无预取单标量核 114 倍；这是模拟硬件和极弱单核基线，不是现有手机或 CPU 对 GPU 的实测倍数。值得研究内存带宽、预取与多核扩展，不能作为手机部署结论。已检查 llama.cpp 11/30 新 PR，Vulkan/Adreno/Hexagon Kernel 优化留作后续观察，不凑头条。</p>
+<h2>浏览器 × AI</h2>
+<p>11/30 NVIDIA 公布 <a href="https://developer.nvidia.com/blog/post-train-nvidia-nemotron-3-5-super-vl-for-specialized-computer-use-agents/">Nemotron 3.5 Super VL 专用 Computer-Use Agent 后训练教程</a>。NeMo Gym 提供可重置的浏览器工单应用、动作和状态检查，NeMo RL 以 GRPO 根据可验证奖励更新模型。作者在 20 个锁定测试任务上报告 10/20 到 17/20，七个新成功、零回退。属于已有 RL 方法的具体浏览器工程实践，不是新 RL 算法；样本很小，尚无独立复测，也不代表开放 Web 能力。<a href="https://github.com/NVIDIA-NeMo/Nemotron/tree/main/use-case-examples/Nemotron-3.5-Super-VL">配套目录</a>已核实可读。值得实测的关键是先对成功与失败轨迹分别验证环境重置、坐标映射及业务状态评分，再开始训练；把保留集与训练和模型选择隔离。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>MultiVerse：将模型、Harness、基础设施和 Verifier 的错误分开</h3>
+<p><a href="https://arxiv.org/html/2611.37957v1">MultiVerse</a>（11/27 UTC 提交，11/30 公告）使用 35 种模拟服务、809 个工具、396 个验证任务与 400 个隐藏任务。论文报告的 71,280 次评分尝试来自验证集：12 模型 × 5 Harness × 396 任务 × 3 次，而非隐藏测试成绩。最高组合成功率 70%，最高开放权重模型组合 52.4%；29.5% 的 MT 尝试没有得到用户回复便结束；带指令设置中 30.6% 的失败尝试达成任务结果但违反行为指令。真实服务接口由沙盒模拟，并非任意网站 GUI 的实测。</p>
+<p>其 Verifier 组合：确定性数据库状态断言、数据库差异 LLM Judge、最终响应 Judge 和执行指令 Judge。作者对 200 条轨迹审查，三次投票判决与人工判决一致率分别为 DB diff 97.5%、最终响应 92%、指令检查 100%（仅审计样本）。评分不计入可重试的供应商/容器/评估器故障，而由 Agent 引起的上下文溢出、无效工具调用或预算耗尽仍计失败。作者亦根据断言与 Judge 分歧纠正过严断言，这意味着优化时应冻结评估版本并单独审计修订。</p>
+<p>Harness 平均差异很小（相对裸循环 -0.05 个百分点），但同一个 OpenHands 在 MT 中令 Sonnet 5 提升 10.3 点、Opus 4.6 降低 10.7 点。不能据平均值认定所有 Harness 无效，也不能把某一模型收益推广给其他模型。</p>
+<table><thead><tr><th>闭环</th><th>真实证据与缺口</th></tr></thead><tbody><tr><td>Observe</td><td>MultiVerse 执行轨迹与结束原因；NVIDIA 工单状态</td></tr><tr><td>Diagnose</td><td>模型/Harness/基础设施/评估器分离；作者分析失败，非自治根因系统</td></tr><tr><td>Improve</td><td>NVIDIA GRPO 更新模型；MultiVerse 本身是评估基础设施，不自动修改代码</td></tr><tr><td>Verify</td><td>业务数据库、独立保留任务、多维 Judge、人工审计</td></tr><tr><td>Learn</td><td>NVIDIA 从奖励更新参数；尚无生产浏览器遥测持续回流及自动 Harness 演进证据</td></tr></tbody></table>
+<p><strong>新颖性：中高（评估体系）；研究及实测价值：非常高。</strong>迁移至 Chromium/WebKit/Firefox 的 ERSI：记录 Model/Harness/Environment/Verifier 版本；基础设施失败单独标记重试；冻结测试和门禁；同一修改跨模型、跨设备重复实验。过滤规则优化可将内存收益与误过滤、漏过滤分别验证，不让 Agent 修改自己的验收标准。尚未进行独立复测。</p>
+<h2>开源与论文</h2>
+<p>建议精读 <a href="https://github.com/whatwg/html/pull/13326">Document Isolation Policy 标准草案</a>、<a href="https://arxiv.org/html/2611.37952v1">RiRoPE</a>、<a href="https://arxiv.org/html/2611.37838v1">GeoGroup</a> 与 <a href="https://arxiv.org/html/2611.37957v1">MultiVerse 第 4.4、4.5、5.5 节及附录 E</a>。本期先开放发现，再核对官方发布、社区/论文和已知仓库 PR；对照 source 归档索引及近期日报主题去重。Hacker News 11/30 归档无法访问，独立社区证据不足；没有执行研究代码或真机测试。</p>
+<h2>今天的一个判断</h2>
+<p><strong>不要把单一模型与 Harness 组合的收益当成可迁移的工程能力。</strong>MultiVerse 表明 Harness 的影响依赖模型和任务，GeoGroup 也表明更好的准确率不必然伴随更好的吞吐。建议将实际收益、资源预算、独立保留集与跨环境稳定性作为独立门禁。优先实测 DIP 对浏览器多线程与同源访问的影响，优先深入研究 RiRoPE 和 MultiVerse 的评估隔离。</p>
+<p><a href="../../index.html">返回日报聚合页</a></p>
