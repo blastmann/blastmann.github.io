@@ -1,0 +1,44 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-02
+date: 2026-12-02 09:22:00
+---
+
+<p><strong>观察窗口：</strong>12 月 1 日 09:22—12 月 2 日 09:22（北京时间），重要遗漏回溯七日。今日重点是混合 Attention 的双状态量化、Chrome 的 MoLE 隐私反滥用原型、NestMSQ 单权重多精度执行。另跟踪 LensLapse 浏览器内模型诊断，以及真实 GPU allocator 证据驱动的 AI 内存优化。论文首次提交与 arXiv 公告日期分开。</p>
+<h2>今天最值得看</h2>
+<h3>1. HybridQuant：混合 Attention 的两种推理记忆不能用同一种量化策略</h3>
+<p>11/28 UTC 提交，12/01 arXiv 公告。Qwen3.5 等混合模型同时拥有随序列增长的 Softmax Attention KV Cache 和固定大小、反复更新的 Gated DeltaNet 循环状态。<a href="https://arxiv.org/html/2611.38968v1">联合量化研究</a>在 0.8B—9B Qwen3.5 和 Falcon-H1（Mamba-2 对照）中对两个状态进行联合位宽搜索。循环状态的误差会进入下一步更新，而 KV Cache 不以同样方式反复覆盖；因此均匀 INT4 可能非常不合适。误差反馈可保留量化残差，但需要额外 BF16 临时缓冲。</p>
+<table><thead><tr><th>Qwen3.5-4B，512 Token</th><th>理论状态存储</th><th>相对 BF16</th></tr></thead><tbody><tr><td>BF16</td><td>41.9 MB</td><td>100%</td></tr><tr><td>仅 KV4 或仅 State8</td><td>约 29.3 MB</td><td>70%</td></tr><tr><td>KV4 + State8</td><td>16.8 MB</td><td>40%</td></tr></tbody></table>
+<p>KV4+State8 的解码 NLL 增量 0.003 nats（置信区间包含零），4K/16K 单 needle 检索均为 100%。但这不是所有任务无损的证明。实验采用存储时 fake quantization，表中是理论压缩存储而非测得的 RSS；未实现生产低比特状态算子。长上下文 KV 占比更大，应优先压缩 KV；短上下文需要平衡两者。<strong>新颖性：中高；值得实测：非常高。</strong>建议在手机/浏览器混合模型上比较 KV4+State8、仅 KV4、BF16，独立评估长文检索、多步推理、RSS、TTFT、TPOT。<a href="https://github.com/skytinstone/hybridquant">公开代码及结果</a>已核实可读，本期未执行。</p>
+<h3>2. Chrome MoLE：用浏览器管理不可关联的反滥用凭证</h3>
+<p>12/01 UTC 的 Chromium Intent 列表出现 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/e4DYMX89Vbw">Intent to Prototype: Moderation of unlinkable endorsements</a>（MoLE，原设计早于本次 Intent）。已有可信网站 Anchor 为客户端提供背书；新站点依赖 Moderator 检验客户端持有受信任集合中某一背书、遵守访问频率等策略，而不需要知道具体签发网站。浏览器自己管理凭证；草案考虑 HTTP 认证交互和显式参与的资源请求。与广泛 IP 封禁、指纹识别和 CAPTCHA 相比，目标是交换更有限的跨站反滥用信号。凭证状态不按顶级站点分区，这是设计的关键，同时也意味着必须约束 Moderator 数量、Anchor 集合和导航跟踪风险。并不是已证明无法跟踪、证明真人或允许 Agent 绕过站点授权的方案。</p>
+<p><strong>新颖性：高（协议架构与浏览器原型推进）；值得深入研究：非常高。</strong>仍是原型意向，没有发布里程碑，没有确认跨引擎实现或实际抗滥用效果。建议重点关注网络进程、凭证生命周期、误拒绝、隐私评估、401 额外交互延迟，以及站点自愿采用。<a href="https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts/blob/main/explainer.md">Web API 设计（Google/Mozilla 作者）</a>；<a href="https://github.com/Moderation-of-unLinkable-Endorsements/internet-drafts">IETF 草案</a>；<a href="https://github.com/Moderation-of-unLinkable-Endorsements/mole-p256-rs">Rust 密码协议实现</a>。</p>
+<h3>3. NestMSQ：一个 INT8 Checkpoint，Prefill 和 Decode 采用不同精度</h3>
+<p>11/29 UTC 提交，12/01 arXiv 公告。<a href="https://arxiv.org/html/2611.39201v1">NestMSQ</a>将 4-bit 权重嵌入 8-bit 权重表示，并为 W4A4、W4A16、W8A8、W8A16 各自保留校准工作状态，共同决定共享权重编码。与只嵌套权重的方案相比，进一步处理激活精度变化与各模式的量化误差；与分别存储多个模型的方式相比，只需一份共享权重。长 Prefill 可能适合低比特激活的矩阵乘法，低批量 Decode 则可能主要受权重带宽限制。</p>
+<p>作者报告两个 8B 模型各模式平均准确率与独立量化模型差距不超过 1.3 分。单请求 W8A8 Prefill → W4A16 Decode 在三个任务上达到 BF16 输出吞吐的 1.96—2.61 倍，得分差距不超过 2.6 个百分点。W4A4 Prefill 的长输入误差并不能靠高精度 Decode 完全恢复。<strong>新颖性：中高；值得研究：高。</strong>硬件需要适配低比特算子，尚未核实公开完整实现、手机或 WebGPU 性能。不能把 INT8 文件当作 INT4 大小，必须测真实驻留内存、切换成本及准确率。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/02 首次纳入</th><th>原始公开日期、差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/skytinstone/hybridquant">hybridquant</a></td><td>11/28 论文提交；双状态联合量化，研究代码</td><td>真实低比特状态算子、RSS、端侧准确率</td></tr>
+<tr><td><a href="https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts">MoLE</a></td><td>12/01 原型意向；既有密码协议向 Web API 落地</td><td>实现 CL、互操作、隐私审查</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2611.39201">NestMSQ</a></td><td>11/29 论文提交；共享 Checkpoint 的四精度模式</td><td>Kernel、模型格式、硬件支持</td></tr>
+<tr><td><a href="https://github.com/iamtatsuki05/lenslapse">LensLapse</a></td><td>11/30 论文提交、12/01 公告；训练检查点交互式解释，MIT 开源 Demo</td><td>ONNX 一致性、WebGPU 内存、模型覆盖</td></tr>
+</tbody></table>
+<p>首次发现日期不是仓库创建日期。以上按技术证据筛选；不把普通 Agent 封装或例行更新列为重大创新。</p>
+<h2>浏览器技术</h2>
+<p>MoLE 是本期主要架构信号。<a href="https://www.w3.org/TR/wasm-core/">W3C WebAssembly Core 3.0</a> 于 12/01 更新 Candidate Recommendation Draft，属于标准演进，未确认重大新指令首发。Chrome、WebKit、Mozilla、Edge、Opera、Brave 官方入口及 WHATWG、TC39、GPUWeb PR 列表已检查；未核实其他同等级未报道机制。此前报道的 GPC、RTP 扩展头加密、字典压缩和文档隔离不重复。Chrome Platform Status 的 MoLE 页面未能直接打开，原型状态依据 Intent。</p>
+<h2>端侧 AI</h2>
+<p>除 HybridQuant 与 NestMSQ，<a href="https://github.com/ggml-org/llama.cpp/pull/33495">llama.cpp #33495</a>（12/01 UTC，开放 PR）通过广播小块掩码、原地操作及提前调度候选选取，降低 DeepSeek-V4.1 长上下文 Prefill 中间 Tensor 的峰值。作者在双 RTX 5090、655360 context、ubatch 2048 时报告一张卡的 compute buffer 从 23999.56 降到 10109.31 MiB（减少约 58%）；相同 ubatch 吞吐基本不变，释放的空间允许 ubatch 4096，131K Prefill 从 405.9 到 637.7 tok/s。固定 seed、贪心解码的若干样本输出一致；未测试量化 KV，未验证所有输入，不是手机结果。<strong>新颖性：中（计算图生命周期优化）；实测价值：高。</strong></p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2611.41539v1">LensLapse</a>（11/30 UTC 提交，12/01 公告）将 Logit Lens 从单检查点扩展到可交互的训练历史。浏览器兼容模型分为 Backbone 与独立 Lens Head 两个 ONNX 图，前者输出各层原始隐藏状态，后者进行最后归一化与词表投影；ONNX Runtime Web 优先 WebGPU、回退 WASM，也可使用预计算模式。作者报告 60 个 Pythia FP16 检查点导出后保持探测位置 Top-1，最大 logit 偏差 0.011。<a href="https://iamtatsuki05.github.io/lenslapse/">公开 Demo</a>页面及 <a href="https://github.com/iamtatsuki05/lenslapse">MIT 仓库</a>可访问，未独立运行实时推理。新颖性：中（诊断集成）；值得实测：高。建议用相同 Prompt 比较端侧模型检查点、量化前后行为与 ONNX/PyTorch 一致性，而非把 Logit Lens 当因果解释或正确性判决器。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>Measure Then Revise：在计算预算内自主改进 Harness</h3>
+<p><a href="https://arxiv.org/html/2611.39968v1">论文</a>（11/29 UTC 提交，12/01 公告）以冻结的 gpt-oss-120b Executor，在 tau-bench 零售任务上进行 Harness 搜索；50 搜索任务、65 未见任务，每个重复三次。将输出 Token 上限设为基线均值两倍。区别于只修改 Prompt 或淘汰超预算候选，先测量候选在不同推理档位的开销，再反馈给优化器修改路由代码，保留有价值的候选。</p>
+<table><thead><tr><th>作者保留集实验</th><th>相对低档基线成功率增量</th><th>输出 Token</th></tr></thead><tbody><tr><td>GLM-5.3 提案，Measure Then Revise（6 次）</td><td>+11.6 ± 2.9 pp</td><td>1.79×</td></tr><tr><td>统一中档推理</td><td>+9.1 ± 2.1 pp</td><td>1.64×</td></tr><tr><td>DeepSeek V4.1 Flash 提案（3 次）</td><td>+7.4 ± 3.6 pp</td><td>1.59×</td></tr></tbody></table>
+<p>统一中档与 GLM 路由最终准确率 48.2%/49.7%，未建立统计显著优势。研究价值主要是自动预算校准而非已证明击败简单基线。Observe（轨迹与 Token）、Diagnose（超预算档位）、Improve（修改路由）、Verify（固定搜索/保留集及重复实验）、Learn（反馈给下一轮候选）；无浏览器生产 Canary 或跨系统泛化证明。建议 ERSI 将真实资源预算作为硬门禁，另计探索自身成本，保留统一配置基线。</p>
+<h3>真实工程案例：llama.cpp #33495</h3>
+<p>贡献者披露 Claude 使用 allocator debug build 定位峰值 Tensor，编写修改并执行测量；人类复核测试。Observe（allocator live tensors）→ Diagnose（重复掩码及过长生命周期）→ Improve（计算图修改）→ Verify（CPU/CUDA 测试与前后测量）；Learn（自动沉淀）未证实，PR 尚未合并。值得迁移到 Chromium/WebKit/Firefox 的内存治理：让 Agent 使用真实分配 Trace，自主提出改动，以峰值、正确性和延迟门禁筛选，不仅仅审查代码。另有 <a href="https://arxiv.org/abs/2611.38501">Software Factory to Solution Factory</a>（11/28 论文），作者自报 6 仓库的人工审批循环中自身 Harness 未发现 10 个门禁缺陷，第二 Agent 找到 8 个；人工提案负担没有下降。证据较弱但提示独立审查必要。</p>
+<h2>开源与论文</h2>
+<p>优先精读 <a href="https://arxiv.org/html/2611.38968v1">HybridQuant</a>、<a href="https://github.com/Moderation-of-unLinkable-Endorsements/web-drafts/blob/main/explainer.md">MoLE Explainer</a>、<a href="https://arxiv.org/html/2611.39201v1">NestMSQ</a>、<a href="https://arxiv.org/html/2611.39968v1">Measure Then Revise</a> 与 <a href="https://github.com/ggml-org/llama.cpp/pull/33495">内存优化 PR</a>。本期独立检索开放发现、厂商/标准、arXiv/Hacker News/GitHub Trending，再查看已知仓库 PR，并与 source 聚合页归档主题去重。Hacker News 12/01 归档本期可读。未独立执行论文或代码实验；证据来自原文、仓库及贡献者披露，不等同独立性能复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>端侧内存优化应按数据生命周期和误差传播路径设计，而不是一律降低位宽。</strong>HybridQuant 对循环状态与 KV Cache 的区别、NestMSQ 对 Prefill/Decode 的区别，以及 llama.cpp 对中间 Tensor 生命周期的分析，都指向同一工程原则。今天建议先复现 KV4+State8，测量真实状态内存及长任务正确性；浏览器侧优先研究 MoLE 的凭证边界与网络交互；ERSI 侧优先研究预算约束及 allocator Trace 的自主诊断。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
