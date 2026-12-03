@@ -1,0 +1,35 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-03
+date: 2026-12-03 09:24:00
+---
+
+<p><strong>观察窗口：</strong>12 月 2 日 09:24—12 月 3 日 09:24（北京时间），重要遗漏回溯七日。本期关注 Freehand 自主管理上下文的 Harness、WebGPU 无具体格式存储纹理提案、RIVET 动态专家推测解码。LFM3 技术报告是既有模型路线的新增技术披露，Brave 搜索评估揭示公开基准污染风险。无独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Freehand：将求解策略、工具选择、上下文管理交给模型</h3>
+<p>12/01 UTC 提交，12/02 arXiv 公告，Microsoft Research 等。<a href="https://arxiv.org/html/2612.02442v1">论文</a>与<a href="https://github.com/microsoft/FreeHand">公开实现</a>提出约 200 词的环境说明、单一 bash 执行入口、可编辑的工作上下文、成本和时间反馈。与只是精简工具数量的 Harness 不同，模型可以自行组织工作、编写工具并决定何时整理上下文；隔离和授权由执行环境保障。</p>
+<table><thead><tr><th>作者 OSWorld 2.1 对照（108 个任务，3 轮）</th><th>得分</th><th>每任务成本（美元）</th></tr></thead><tbody><tr><td>GPT-6-astra + Codex</td><td>68.3</td><td>14.94</td></tr><tr><td>GPT-6-astra + Freehand</td><td>76.2</td><td>3.96</td></tr><tr><td>Claude Opus 5.5 + Claude Code</td><td>74.9</td><td>7.49</td></tr><tr><td>Claude Opus 5.5 + Freehand</td><td>80.1</td><td>2.09</td></tr></tbody></table>
+<p>作者在五个领域、11 种模型/任务设置报告相对原厂 Harness 平均高 5.1 分、成本低 49%。消融实验中关闭自主上下文管理后，Agents' Last Exam 成本上升约 19%，准确率无显著变化；低能力模型使用原厂 Harness 反而更好。新颖性：中高（控制权与上下文机制的联合验证）；实测价值：非常高。建议固定模型、设备、权限、时间预算和独立验收集，对比现有 Coding Agent、shell-only 和 Freehand，分别记录成功率、总 Token、实际时间及越权尝试。研究环境有隔离，不应将自主性理解为无限权限。<a href="https://microsoft.github.io/FreeHand/">研究项目</a>。</p>
+<h3>2. WebGPU/WGSL：formatless storage texture 规范提案</h3>
+<p>12/02 提交的<a href="https://github.com/gpuweb/gpuweb/pull/11113">gpuweb #11113</a>（开放 PR，提交代码日期 11/26）拟在 WGSL 增加按格式族参数化的存储纹理及内建函数重载，并在 WebGPU 增加可绑定兼容纹理视图的布局及 feature。与目前 Shader 绑定具体存储格式的做法相比，目的是让一份 Shader 可适配同族格式，减少格式特化。不是任意格式都能互换，也未证明能够降低 GPU 耗时。审查者提出合并 descriptor、调整命名建议；接口可能变化。新颖性：中高（既有底层能力的 Web 标准化推进）；实测价值：高，待实现。建议跟踪 Dawn/wgpu/WPT，以及 Pipeline 数量、编译耗时、格式兼容和读写正确性。</p>
+<h3>3. RIVET：让 MoE 模型自己构造动态稀疏 Draft 路径</h3>
+<p>12/01 UTC 提交，12/02 公告。<a href="https://arxiv.org/html/2612.01990v1">RIVET</a>通过此前验证反馈决定跳过哪些 FFN 层，再用 Router 概率与不确定性分配每层专家预算，并选择专家；完整目标模型仍按标准推测采样规则验证。不同于此前 Draft Calibration（概率校准）及 MixMoMo（动态量化），这里改变的是 Draft 计算路径，不另训练小模型。</p>
+<table><thead><tr><th>模型，batch=1</th><th>固定专家数方案</th><th>RIVET</th><th>RIVET 接受率</th></tr></thead><tbody><tr><td>DeepSeek-MoE-16B</td><td>1.38×</td><td>1.44×</td><td>80.2%</td></tr><tr><td>Qwen3-30B-A3B</td><td>1.33×</td><td>1.40×</td><td>85.5%</td></tr></tbody></table>
+<p>速度为相对同模型普通自回归解码的作者平均端到端结果，非移动端测试。固定专家数基线接受率分别为 82.7% 和 88.7%，说明接受率不一定与整体速度同向。新颖性：中高；实测价值：高。应测控制器开销、专家缓存命中、内存带宽、TPOT、输出分布与功耗。尚未核实完整公开代码。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/03 首次纳入</th><th>原始时间与成熟度</th><th>跟踪信号</th></tr></thead><tbody><tr><td><a href="https://github.com/microsoft/FreeHand">Freehand</a></td><td>12/01 论文，12/02 公告；开源研究实现</td><td>跨模型复测、上下文编辑、隔离</td></tr><tr><td><a href="https://github.com/gpuweb/gpuweb/pull/11113">Formatless Storage Textures</a></td><td>12/02 开放规范 PR</td><td>合并、实现、互操作</td></tr><tr><td><a href="https://arxiv.org/abs/2612.01990">RIVET</a></td><td>12/01 论文；研究阶段</td><td>公开代码、MoE Runtime、移动端实验</td></tr></tbody></table>
+<p>首次纳入日期不等于仓库创建日期。GitHub Trending 及近七日新仓库检索没有形成其他经充分核实的头条。</p>
+<h2>浏览器技术</h2>
+<p>重点是 WebGPU 格式族绑定提案。W3C 于 12/02 更新<a href="https://www.w3.org/TR/largest-contentful-paint/">Largest Contentful Paint</a>、<a href="https://www.w3.org/TR/navigation-timing-2/">Navigation Timing</a>及<a href="https://www.w3.org/TR/webxrlayers-1/">WebXR Layers</a>草案，11/30 更新<a href="https://www.w3.org/TR/resource-timing/">Resource Timing</a>候选推荐草案；未确认这些更新包含达到头条标准的首次机制。Opera 12/02 <a href="https://blogs.opera.com/news/2026/12/why-connect-opera-to-chatgpt-and-claude-instead-of-using-their-browser-extension/">浏览会话连接文章</a>属于产品能力介绍，不作技术突破。Kitesurf 12/02 第三方报道已在 11/18 日报报道原始开源事件，不重复。Chrome/WebKit/Mozilla/Edge/Opera/Brave 的公开搜索结果覆盖程度不同，未完成逐引擎源码审计。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://arxiv.org/html/2612.00514v1">LFM3 Technical Report</a>（11/30 UTC 提交，12/02 公告）补充披露此前已出现的 LFM3 路线：硬件搜索覆盖 14 种设备/后端组合，包含两款手机及 Hexagon NPU；24 层主干由 13 层门控短卷积、5 层滑窗 GQA、6 层全局 GQA 构成。仅全局层 KV 随上下文增长，16-bit 时为 12 KiB/token；作者在 Apple M5 Max llama.cpp 实测 32K—128K 的峰值增长斜率为 14.1 KiB/token。Qwen3.5-2B 理论 KV 同为 12 KiB/token，不能宣称全面胜出。<a href="https://huggingface.co/collections/LiquidAI/lfm3">开放权重</a>。新颖性：中高（硬件协同设计披露）；研究价值：高。应在目标手机按真实输入长度验证峰值 RSS、TTFT、TPOT 和温控。不是今天模型首发，也未独立运行。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.00565v1">Policy-Constrained Causal Repair</a>（11/30 UTC 提交，12/02 公告）研究多步工具执行安全。将一次危险工具调用替换为包含条件后续动作的合同；每个分支必须满足硬政策与用户目标，利用随机化干预日志估计风险，使用同时有效的区间界限避免挑选最优候选造成偏差。执行器保持已承诺合同或继承风险预算。区别于单次调用批准，关注完整执行的后果。证书依赖模型、数据覆盖及统计假设；不意味着任意真实网站安全可证。建议对可重置浏览器环境中的重复提交、网络超时和操作状态不明进行配对实验。新颖性：中高；研究价值：高。</p>
+<h2>Browser Self-Improvement</h2>
+<p>本期没有核实完整浏览器自主改进闭环。Freehand 是自主执行架构而非自主修改浏览器的 RSI。另有 12/02 Brave 官方<a href="https://brave.com/blog/search-api-benchmarks/">搜索 API 基准污染分析</a>：对 12 个公开基准的 180 个两两比较，原先 39 个显著差异，在排除任一比较方返回疑似泄漏页面的题目后仅余 6 个。厂商自评，筛除后的样本量和题目分布也改变，不足以证明供应商主动作弊或排名绝对公平。</p>
+<p>Brave 另在 11/24 使用约 1000 个复杂问题、1000 个日常查询固定 Ask Brave Harness 与模型，切换搜索提供方，双顺序盲判并校正答案长度偏差，使用重复实验估计波动。Observe（搜索结果与线上类型查询）、Diagnose（污染与评估偏差）、Verify（配对重评及盲判）有公开方法；Improve（浏览器代码自动更新）和 Learn（自主持续经验回流）未证实。对 ERSI 可迁移的是把生产查询样本分成搜索/进化/独立验收，检查训练数据和网页内容污染，同时固定模型与评估器，报告置信区间及样本数。保留真正未见样本，避免用反复查询的题目证明自主能力增长。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.02442v1">Freehand（第 3、5 节及附录 E）</a>、<a href="https://github.com/gpuweb/gpuweb/pull/11113">WebGPU #11113</a>、<a href="https://arxiv.org/html/2612.01990v1">RIVET（第 4、5 节）</a>、<a href="https://arxiv.org/html/2612.00514v1">LFM3（第 2、3 节）</a>及 Brave 评估分析。本期进行了开放搜索、厂商/标准搜索、arXiv CL/LG/DC 12/02 公告与 GitHub Trending、近七日仓库及已知仓库 PR 检查；Hacker News 12/02 归档未能读取，新仓库搜索返回字段不完整，厂商入口覆盖不均，未完整验证所有候选。对照近期索引去重，无独立代码/真机复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>应该把求解自主性与验证独立性分开设计。</strong> Freehand 提供了减少固定工作流的实验证据，但低能力模型的反例不容忽略；Brave 的污染分析说明固定且公开的任务集可能失去区分能力。建议在隔离环境中让 Agent 自行探索，外部独立控制权限、成本与评估集；先做固定模型的 Harness 对照实验，而不是直接替换所有工具接口。</p>
+<p><a href="../../index.html">返回日报归档</a></p>
