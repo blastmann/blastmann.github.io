@@ -1,0 +1,41 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-04
+date: 2026-12-04 09:38:00
+---
+
+<p><strong>观察窗口：</strong>12 月 3 日 09:38—4 日 09:38（北京时间），重要遗漏回溯七日。今天关注线性注意力状态的可撤销性、长上下文推测解码的距离瓶颈，以及 Mozilla 和 Cloudflare 加速后量子认证迁移。研究结果均未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Unwrite：不重放历史文本，撤销线性注意力中的一条记录</h3>
+<p>12/02 UTC 提交，12/03 arXiv 公告。<a href="https://arxiv.org/abs/2612.04321">论文</a>、<a href="https://yihao-qiao.github.io/Unwrite/">作者实验</a>及<a href="https://github.com/yihao-qiao/Unwrite">研究代码</a>已公开。线性注意力把历史混入循环状态，不能像传统 KV Cache 一样按条目移除。Unwrite 在读取时同时推进一个跳过指定记录的反事实状态，以低秩形式保存它与正常状态的差异，删除时将该差异加回。相比只减去记录刚写入时的贡献，这保留了记录对后续状态更新的影响；纯循环模型在全秩条件下单次删除等价于重放。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>Gated DeltaNet 1.3B，H200 FP32，单条删除</td><td>约 1.4 ms；16K 后缀下相对 checkpoint replay 最高 739×</td></tr><tr><td>三个线性注意力模型，TOFU，rank 32</td><td>记录残余影响约 1%</td></tr><tr><td>读取期间跟踪一条记录，k=256</td><td>作者报告整体读取代价约为重放同一文本的四倍</td></tr></tbody></table>
+<p>新颖性：高；研究价值：非常高。它把删除成本提前到读取阶段，并非免费删除；低秩近似仍有残余，混合 Attention 还需要处理 KV 路径。不能保证任意历史记录可追溯删除，也不等同于日志、持久化记忆或模型训练数据删除。建议以可撤销的网页片段为单位，测试多记录成本、选择性删除、保留信息正确性和真实移动端内存。</p>
+<h3>2. FreeLong：推测解码的瓶颈是相关信息太远，而不只是上下文太长</h3>
+<p>12/02 UTC 提交，12/03 公告。<a href="https://arxiv.org/html/2612.03576v1">论文</a>用受控距离实验区分上下文长度与必要信息距生成位置的距离。方法通过目标模型的检索头给历史句子打分，将高分片段移动至 Draft 的最近 512 Token 前并重编号，在 2K 工作集内重复高分片段；目标模型仍读取完整上下文并按标准推测采样验证，Draft 无需重新训练。相比 AsymSpec 的额外示例和 RiRoPE 的训练期位置重编号，FreeLong 只重组 Draft 读取的已有信息。</p>
+<table><thead><tr><th>作者 H100 / SGLang，RULER</th><th>原 DFlash 加速</th><th>FreeLong 加速</th></tr></thead><tbody><tr><td>Qwen3-4B，32K</td><td>1.3×</td><td>2.8×</td></tr><tr><td>Llama-3.1-8B，128K</td><td>1.3×</td><td>3.0×</td></tr></tbody></table>
+<p>加速相对目标模型单独解码，不是移动端端到端时延。新颖性：中高；实测价值：高。应测检索打分开销、跨设备算子、TTFT、TPOT、长 Agent 历史与输出分布一致性；尚未核实完整公开实现。</p>
+<h3>3. Mozilla 与 Cloudflare：后量子迁移从密钥交换转向身份认证</h3>
+<p>12/03 两家厂商分别公告。<a href="https://blog.mozilla.org/en/mozilla/post-quantum-transition/">Mozilla</a>计划保持 X25519MLKEM768 优先，在无法使用混合 PQ 时将 P-384 提至 X25519 和 P-256 之前。Firefox 上月已加入私有证书基础设施可使用的 PQ TLS 认证支持。<a href="https://blog.cloudflare.com/project-quantum-leap/">Cloudflare</a>将全面迁移目标从 2029 提前到 2027，计划 2027 Q1 准备签发后量子 Merkle Tree Certificates（MTC）；厂商称目前 73% 的浏览器连接已采用 PQ 加密，但认证仍使用传统证书。这是迁移路线变化而非新密码算法首发或已全面部署。官方未公开近期密码分析进展的具体细节，不能认定所有现有公钥算法已经被攻破。</p>
+<p>新颖性：中（部署架构和时间表）；工程价值：非常高。建议检查 TLS 握手大小、移动弱网 RTT、证书链兼容性、应用更新签名和 WebView/系统 TLS 的差异。密钥交换和身份认证分别验证；P-384 是传统算法，不是后量子算法。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/04 首次纳入</th><th>日期与成熟度</th><th>差异及跟踪信号</th></tr></thead><tbody><tr><td><a href="https://github.com/yihao-qiao/Unwrite">Unwrite</a></td><td>12/02 论文，12/03 公告；研究实现</td><td>反事实循环状态；多记录、端侧代价</td></tr><tr><td><a href="https://arxiv.org/abs/2612.03576">FreeLong</a></td><td>12/02 论文，12/03 公告</td><td>Draft 位置与工作集；Runtime 实现</td></tr><tr><td><a href="https://spatialdarwin.github.io/">SpatialDarwin</a></td><td>12/02 论文，12/03 公告；研究框架</td><td>视觉工具自主演进；跨任务及成本</td></tr><tr><td><a href="https://github.com/antfu/img-auto-parallax">img-auto-parallax</a></td><td>近七日仓库搜索候选；首发日期未独立确认</td><td>WebGPU 本地深度估计与 WebComponent 视差渲染，预生成深度图支持 WebGL 回退；集成实践，非新算法。跟踪移动设备功耗、首次推理时延与兼容性。</td></tr></tbody></table>
+<p>没有根据仓库创建时间或 Star 凑头条。</p>
+<h2>浏览器技术</h2>
+<p>Chromium 的 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/VbaJtFOLrq0">JS Self-Profiling lazy Document-Policy</a>进入开发者测试通知阶段：允许授权 profiling 而不在页面加载时立即支付初始化开销，尚无正式发布里程碑，Gecko/WebKit 无信号。<a href="https://wicg.github.io/js-self-profiling/#js-profiling-mode">规范</a>。新颖性中，工程价值高；可在 Android WebView 测量页面启动与首次 profiler 创建成本。通知未提供绝对发布时间，作为跟踪项而非今日首发。</p>
+<p>另检查 WebKit、Edge、Opera、Brave 官方入口及 GPUWeb PR；Opera 12/03 稳定版更新不作技术突破。昨日 formatless storage texture 及 Kitesurf 第三方报道不重复。</p>
+<h2>端侧 AI</h2>
+<p>12/03 <a href="https://github.com/ggml-org/llama.cpp/pull/33614">llama.cpp #33614</a>（Draft PR）将 ReplaySSM 接入 Mamba-2 CPU/CUDA：保存循环状态检查点和近期输入，周期性重放以减少每步状态写入。与 Unwrite 的选择性删除不同，目的是减少解码状态带宽并支持推测验证。贡献者在 RTX Spark、Nemotron-3.5-Bolt 上报告单用户普通解码 34.80→32.75 tok/s（下降），8 用户 10.64→14.27；同一配置仅一次测试。新颖性中高（既有论文机制移植）；跟踪价值高，不认定已合并或移动端提速。</p>
+<h2>浏览器 × AI</h2>
+<p>七日补推：11/30 W3C TAG <a href="https://w3ctag.github.io/agentic-browsing-finding/">Agentic Browsing and Web Architecture</a> 草案。核心问题是 Agent 可以将 A 站信息带入 B 站工具，绕过传统同源策略的机械边界。草案建议浏览器强制实施上下文分区、明确且有限的身份授权、无痕会话记忆隔离和生命周期，并独立于模型解释约束行动。不是已经批准的标准或新 API。新颖性中高（架构要求）；研究价值非常高。建议测试跨站工具的数据来源标记、授权范围传递及无痕会话结束后的状态清除。模型拒绝不是安全边界。Unwrite 可提供状态级删除实验，但不能代替强制上下文隔离。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>SpatialDarwin：让视觉推理 Harness 自主发现可复用的工具和过程</h3>
+<p>12/02 UTC Adobe 论文，12/03 公告。<a href="https://arxiv.org/html/2612.04338v1">原文</a>与<a href="https://spatialdarwin.github.io/">项目页</a>。冻结执行模型，分别开放 Prompt、Prompt+工具、Prompt+工具+代码三个进化空间，Coding Agent 根据失败与验证得分修改 Harness，发现多视角几何、SIFT 匹配及光流等方法。</p>
+<table><thead><tr><th>700 个 MMSI 测试问题，三次独立进化均值</th><th>初始</th><th>进化后</th></tr></thead><tbody><tr><td>Prompt</td><td>52.95%</td><td>60.62%</td></tr><tr><td>Prompt + tools</td><td>62.24%</td><td>66.43%</td></tr><tr><td>Prompt + tools + code</td><td>63.43%</td><td>69.29%</td></tr></tbody></table>
+<p>人工 SpatialClaw 为 70.57%，337,506 token/题；进化后为 27,379 token/题。外层十轮进化另花约 9200 万 Token，作者估计约 300 题才抵消投入。报告五个未见基准及五种未见执行模型迁移，非独立复现。Observe：执行轨迹和失败；Diagnose：优化 Agent 分析；Improve：修改 Prompt、工具、代码；Verify：验证集选优及测试集对照；Learn：版本和工具资产积累。尚无持续线上反馈或浏览器生产部署。新颖性中高，RRSI 研究价值非常高：固定执行模型与评估器，分级开放 Harness 修改范围，记录外层搜索与推理成本、独立保留集和跨模型迁移。</p>
+<h3>EvidenceTree：为自适应搜索设置统计确认门禁（七日补推）</h3>
+<p>12/01 UTC 提交，12/02 公告。<a href="https://arxiv.org/html/2612.02770v1">论文</a>用 e-process 和在线错误控制，把测试假设、资源与错误率在确认数据开放之前固定，并保留所有成功、失败及不确定结果。150 组小型 Iris MLP 搜索实验中，仅按探索均值接受的错误支持发生率为 98.7%，反复查看普通 z-test 为 27.3%，确认机制为 0%；严格策略也损失约 3.4 个百分点最终准确率，弱收益检验功效低。不是普遍零错误保证，依赖预先规定的统计假设和新鲜数据。它属于 Verify 与证据治理机制而非浏览器自动进化。对 RRSI 可迁移的是外部确认器、不可回滚的尝试记录、固定错误预算和独立确认样本；DS 可研究成功率指标的有效序贯检验。新颖性中高，研究价值高。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/abs/2612.04321">Unwrite</a>、<a href="https://arxiv.org/html/2612.03576v1">FreeLong</a>、<a href="https://w3ctag.github.io/agentic-browsing-finding/">W3C TAG 草案</a>、<a href="https://arxiv.org/html/2612.04338v1">SpatialDarwin</a> 与 <a href="https://arxiv.org/html/2612.02770v1">EvidenceTree</a>。本期进行了开放发现、官方入口、论文及 HN 12/03、Trending 和新仓库检索，再检查 llama.cpp/GPUWeb PR；对照 source 归档去重。新仓库检索字段不完整，部分候选访问失败；TC39、WHATWG 和其他引擎没有完成逐条变更审计。本期无独立代码或真机实测，Unwrite 依据摘要、项目页及仓库而非全文审计。</p>
+<h2>今天的一个判断</h2>
+<p><strong>模型运行时的状态管理应成为独立架构层。</strong> Unwrite 处理记录撤销，FreeLong 处理 Draft 的上下文距离，TAG 草案要求可强制执行的跨源隔离。三者不能直接组合成已验证系统，但共同指出不能只把上下文看作字符串。端侧应分别记录状态来源、生命周期、资源消耗及删除边界；RRSI 则应将 Harness 进化成本与真实验收证据分开管理。</p>
+<p><a href="../../index.html">返回日报归档</a></p>
