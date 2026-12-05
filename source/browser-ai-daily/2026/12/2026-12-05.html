@@ -1,0 +1,38 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-05
+date: 2026-12-05 09:03:00
+---
+
+<p><strong>观察窗口：</strong>12 月 4 日 09:03—5 日 09:03（北京时间），重要遗漏回溯七日。今日重点为 DStreamer 共享 KV 的推测解码、CPU 量化 KV 的分块 Flash Attention。独立 Self-Improvement 主线发现 SkillTide 生产反馈闭环与 NVIDIA NIM 自动调参。未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. DStreamer：共享目标模型 KV Cache 的扩散式推测解码</h3>
+<p>12/03 UTC 提交，12/04 arXiv 公告。<a href="https://arxiv.org/html/2612.04814v1">完整论文</a>。使用模型内的单次前向扩散 Adapter 预测一段候选 Token，直接读取目标模型已经保存的 KV，不维护独立 Draft KV Cache；以自回归验证实际接受的连续前缀训练 Adapter，而不只是逐 Token 准确率。DStreamer++ 在 RLVR 期间同步适配不断变化的目标策略。不同于此前 FreeLong 对 Draft 上下文的重排和 RIVET 的专家裁剪，这里改变了 Draft 的状态与训练目标。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>Qwen3-4B，GSM8K，高并发，相同单请求输出速率</td><td>总吞吐最高为普通自回归的 3.8 倍</td></tr><tr><td>GPT-OSS-20B，batch 128，context 8192</td><td>EAGLE-3 / DFlash-4 / DStreamer 额外 Draft KV：8.14 / 16.28 / 0 GiB</td></tr><tr><td>Qwen3 4B/8B/14B，8×H100 同步 RLVR</td><td>端到端训练加速 1.93–2.15 倍</td></tr></tbody></table>
+<p>新颖性高，研究价值高。无额外 Draft KV 不等于无额外 Adapter 权重、临时张量或计算；论文主要研究高并发服务，不能外推手机单会话收益。尚未核实开源实现。建议跟踪单会话 TTFT、TPOT、峰值内存及输出分布一致性。</p>
+<h3>2. llama.cpp：量化 KV 不再使 CPU Prefill 回退至标量路径</h3>
+<p>12/04 <a href="https://github.com/ggml-org/llama.cpp/pull/33664">PR #33664</a>，开放未合并。原 CPU tiled Flash Attention 仅支持同类型 F16/F32 K/V。新方案分离 K/V 类型，将量化数据在 tile 内反量化后进入 SIMD 计算，保留原 Decode 路径（作者发现静态 KV 拆分导致部分 ARM 配置性能回退）。并非新量化算法，而是去除量化缓存与高性能算子之间的限制。</p>
+<table><thead><tr><th>Xiaomi 15 / Snapdragon 8 Elite，6 CPU 线程，Qwen3-8B Q4_K_M，pp512@d4096</th><th>原 tok/s</th><th>PR tok/s</th></tr></thead><tbody><tr><td>K/V Q8/Q8</td><td>5.19</td><td>11.55</td></tr><tr><td>Q4/Q4</td><td>5.87</td><td>14.52</td></tr><tr><td>Q8/Q4</td><td>5.58</td><td>13.82</td></tr></tbody></table>
+<p>作者报告 x86 Release 与 ASan 各 6042 项测试通过、ARM64 后端测试通过；RISC-V 未编译。Q4/Q4 与 F16 基准的 top-1 一致率由 91.63% 变为 90.46%，不能宣称严格无损。新颖性中高（Runtime 集成），真机复测价值非常高。优先固定模型与量化配置，重复测量 Prefill、Decode、峰值内存、质量及持续功耗。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/05 首次纳入本期</th><th>日期及成熟度</th><th>差异与跟踪</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.04814">DStreamer</a></td><td>12/03 预印本，12/04 公告</td><td>共享 KV、接受前缀优化；跟踪代码与单会话成本</td></tr><tr><td><a href="https://arxiv.org/abs/2612.05322">Look Again, Then Trust</a></td><td>12/03 预印本，12/04 公告</td><td>局部高清视觉 Token 追加与二次判断；跟踪真实 UI 任务与开源实现</td></tr><tr><td><a href="https://arxiv.org/abs/2612.04441">SkillTide</a></td><td>12/02 预印本，12/04 公告；作者报告生产部署</td><td>真实任务重建、资源重绑定、写操作模拟；跟踪独立验证与代码</td></tr></tbody></table>
+<p>GitHub Trending 及近七日新仓库搜索已执行；部分新仓库结果缺少创建日期、Star 和描述字段，候选 README 网页访问失败，未核实独特机制，不列入正式推荐。</p>
+<h2>浏览器技术</h2>
+<p>七日补推：12/02 Chromium <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/np-xHkHjJG4">Popup Capability Delegation</a> 讨论报告 Gmail 实验成功。10/12 原始开发者测试通知，Service Worker 可通过 postMessage 的 delegate: 'popup' 将通知点击获得的短时、一次性能力传给同源 WindowClient，由现有页面打开共享状态的子窗口；不必每次创建新顶级窗口。尚无跨引擎支持或 GA 证据。新颖性中，工程价值高；重点验证能力消费、过期、跨源拒绝和 WebView 回退。</p>
+<p>12/01 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/hPXKKP-tZ-c">CSS random-item() 原型意向</a>允许从 CSS 值集合随机选择，复用 random() 基础设施；仍在实验 Flag 阶段，不是稳定发布。12/04 <a href="https://developers.cloudflare.com/changelog/post/2026-12-04-kitesurf-updates/">Kitesurf 更新</a>支持 document.modelContext.waitForToolsUntil()、工具事件和 CDP 提示，并改进 Custom Elements 与渲染。属于标准跟进与兼容性改善，不作为新引擎首发或突破。</p>
+<h2>端侧 AI</h2>
+<p>12/04 <a href="https://github.com/ggml-org/llama.cpp/pull/32989">llama.cpp #32989</a> 合并 Qualcomm Hexagon CONV_2D/3D 输入通道分块及代价驱动 tile 求解器，避免输入暂存占满 VTCM，将 chunk 大小加入求解空间。11/24 原始 PR，今天是合并进展；未核实定量加速。新颖性中，移动 NPU 跟踪价值高。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/abs/2612.05322">Look Again, Then Trust</a>（12/03 提交，12/04 公告）：先以低分辨率理解图像，利用已经计算的问题到图像 Attention 选择区域，将该区域高清视觉 Token 追加至原 KV Cache，再观察答案是否改变。作者报告第二次观察在约 0.45 倍全图时间完成；六种模型的预注册测试中，答案稳定性通常比置信度更能预测与全图推理的一致性，但存在反例。对高分辨率图像，部分 Qwen2.5-VL 模型优于同耗时的统一提高分辨率。新颖性中高，实测价值高：浏览器截图先看整体，再按需识别按钮、文字或表格；用 DOM/Accessibility Tree 与实际动作结果独立验证。稳定答案不保证正确。仅核实摘要，全文 HTML 未能访问，无浏览器真机实证。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>SkillTide：从生产反馈进化 Harness Skill，而非单纯优化 Prompt</h3>
+<p>12/02 提交，12/04 公告。<a href="https://arxiv.org/html/2612.04441v1">完整论文</a>。在腾讯 ML 平台真实会话中恢复任务边界，用工具执行结果评估任务而不是相信 Agent 自报成功；把问题归因到 Skill、工具服务或能力缺口，定向修改 Skill 文档或代码。评估时对只读操作重新绑定当前资源，对写操作使用历史执行驱动的模拟环境。上线后按修改所针对的条件监控复发，并把经验证的新失败案例回流。</p>
+<table><thead><tr><th>作者报告</th><th>结果</th></tr></thead><tbody><tr><td>部署规模</td><td>30 团队，1277 月活用户</td></tr><tr><td>有效任务中 Skill 缺陷比例</td><td>15.29% → 3.05%</td></tr><tr><td>无缺陷有效任务</td><td>68.75% → 89.19%（六周）</td></tr><tr><td>10 位工程师一周对照，人均问题修复耗时</td><td>98 → 10 分钟；生产确认比例 97.8% / 97.6%（有足够证据的修复）</td></tr></tbody></table>
+<p>论文使用 408 个优化案例、384 个来自不相交会话的评估案例；固定 Judge 模型并隐藏 rubric，120 个线上任务人工审计中全部六维判断一致率 98.3%。生产趋势并非随机 A/B；9 个写操作案例中模拟器与专家一致 8 个，不能保证任意状态模拟正确。Observe（真实会话）、Diagnose（执行证据与归因）、Improve（局部 Skill 修改）、Verify（重放、CI、线上确认）、Learn（失败回流）都有作者证据；人类仍审核修复，非全自主浏览器闭环。新颖性中高，RRSI 研究价值非常高：重点是动态案例的可重放性、归因和独立评估隔离，而不是把所有失败直接交给进化 Agent。</p>
+<h3>NVIDIA NIM：由实测门禁驱动的自动 Runtime 配置搜索</h3>
+<p>12/04 <a href="https://developer.nvidia.com/blog/how-nvidia-nim-tuning-delivers-2x-throughput-for-open-models/">官方技术文章</a>。在固定模型检查点、GPU 拓扑、上下文和流量条件下，由 Agent 提出含反证条件的假设，确定性排序选取最多五项不冲突的候选，修改 KV 精度、batch、CUDA Graph 和推测解码配置，读取真实 Benchmark、日志及 Nsight Trace，再以延迟和准确率门禁筛选并人工审核发布。厂商在 37 个模型、58 个模型/GPU 组合上报告几何平均吞吐提升 1.39×，Gemma 4 26B/H200 达 2.01×；部分模型提升不到约 3%。基线为默认开源引擎配置，非充分人工调优的上界；比较采用平均 ITL ≤20 ms、TTFT ≤10 s 的最高并发，非端侧实测。完整优化工具未确认开放，生产流量持续回流未证明。新颖性中高（系统工程），研究价值高：RRSI 可借鉴候选假设、反证条件、固定预算及外部验证，不代表当前要开展具体 Runtime 优化。</p>
+<h2>开源与论文</h2>
+<p>建议先读 <a href="https://arxiv.org/html/2612.04441v1">SkillTide</a> 第 III-C、IV-E 节，<a href="https://github.com/ggml-org/llama.cpp/pull/33664">CPU tiled Flash Attention PR</a> 的真实 ARM 数据，<a href="https://arxiv.org/html/2612.04814v1">DStreamer</a> 第 3、4、F 节，以及 <a href="https://arxiv.org/abs/2612.05322">视觉二次观察论文</a>。已对照 source 索引近期条目去重；开放搜索、官方及标准搜索、论文与社区、已知仓库 PR 依次检查。HN 当日归档不可访问，Edge/Opera/Brave 等厂商及 WHATWG/TC39 未完成逐条审计，部分新仓库字段缺失。没有独立运行任何论文或 PR。</p>
+<h2>今天的一个判断</h2>
+<p><strong>真实反馈不等于可直接用于进化的数据。</strong> SkillTide 显示环境资源变化会使评估失效，写操作不能直接在生产重放，Agent 自报成功也不可靠。对于 RRSI，建议区分原始执行轨迹、可重放进化案例、隔离确认集及上线后验证样本；先验证故障是否可重现，再进入下一轮搜索。独立于 RSI 主线，今天最值得真机实验的是 CPU 量化 KV 的 tiled Flash Attention。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
