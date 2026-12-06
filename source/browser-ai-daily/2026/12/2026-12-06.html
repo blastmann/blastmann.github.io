@@ -1,0 +1,36 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-06
+date: 2026-12-06 09:13:00
+---
+
+<p><strong>观察窗口：</strong>12 月 5 日 09:13—6 日 09:13（北京时间），重要遗漏回溯七日。今日优先补推 12/04 UTC 公告的 Ark 与 FireAnt，两项都改变计算或交互结构。周末未核实同等级的全新浏览器底层机制首发。以下为原始资料核查，不是独立实测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Ark：按 Token 选择 Softmax 或线性注意力</h3>
+<p>12/03 UTC 提交、12/04 公告，<a href="https://arxiv.org/html/2612.06276v1">Not Every Token Deserves Softmax</a>。传统混合注意力通常在层级固定采用不同机制。Attention Routing Kernels (Ark) 在每层、每个 KV group 对每个 Token 学习路由，将它写入独立 KV Cache 或固定大小的循环状态之一；每个 Query 读取两类记忆。不同于推理期 KV eviction，也不同于此前 HybridQuant 对两类既有状态分别量化：这里改变了记忆的写入结构与训练目标。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>400M–2B 模型，对比全注意力及层级混合模型</td><td>记忆存储分别约减少 90% 和 25–53%</td></tr><tr><td>2B，H100，BF16，batch 8，64K prompt，256 生成 Token</td><td>Decode 吞吐为全注意力 3.8×、GLA 混合 1.8×</td></tr><tr><td>同设备，64K Prefill</td><td>吞吐为全注意力 1.98×、GLA 混合 1.20×</td></tr></tbody></table>
+<p>短 Prompt 下全注意力仍最快；长期记忆仍随保留的 KV 数量增长。作者采用约 10% 的保留目标进行吞吐实验，不能理解为所有任务都只需 10% 历史。新颖性高，研究价值非常高；需重新训练模型，尚未核实可部署权重、移动 NPU 或 WebGPU 性能。建议比较不同保留率下的长文检索准确率、峰值内存与单会话 TTFT/TPOT。</p>
+<h3>2. FireAnt：让端侧 Agent 的交互环境与模型共同设计</h3>
+<p>12/03 UTC 提交、12/04 公告，<a href="https://arxiv.org/html/2612.06285v1">完整论文</a>。将训练环境构造成轻量 FastAPI 模拟应用，通过 Portable Action Layer 把相同策略映射到真机 API。模型直接操作结构化接口，不再依赖截图；熟悉的工具 schema 可以通过训练内化，陌生工具仍可动态发现。这不是新工具协议，而是将环境、数据生成、策略训练、端侧部署联合优化。</p>
+<table><thead><tr><th>4B OPD，AppVerse 作者测试</th><th>动态发现</th><th>Schema 内化</th></tr></thead><tbody><tr><td>任务完成率</td><td>78.0%</td><td>80.2%</td></tr><tr><td>P80 峰值上下文（Token）</td><td>9248</td><td>4554</td></tr></tbody></table>
+<p>Snapdragon 8 Elite Gen 5 Hexagon v81 真机原型使用 W8A16 QAT、8192 Token 上下文，约 4.0 GB NPU context binary 加 0.37 GB embedding table；并非实际应用总内存。作者演示七种应用 API 的跨应用操作。并非任意第三方 App 均已具备结构化接口，且 schema 内化在部分模型上降低成功率。新颖性中高，值得深入研究与真机实验；尚未核实公开实现和独立复现。对于 WebMCP/AppFunctions，建议用同一任务配对比较截图、DOM、结构化 API 的成功率及成本，并保留独立状态断言。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/06 首次纳入本期</th><th>原始日期、成熟度与差异</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.06276">Ark</a></td><td>12/03 预印本；Token 级双记忆路由</td><td>开源权重、Kernel、移动端复测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.06285">FireAnt</a></td><td>12/03 预印本；模拟环境与真机 Action Layer；作者真机演示</td><td>公开实现、未知 App 迁移</td></tr><tr><td><a href="https://github.com/haschka/qe">Qe</a></td><td>12/05 社区报道；MIT C17 专用 CPU Runtime；首发日期未确认</td><td>异构核调度、同模型独立对照</td></tr><tr><td><a href="https://harnesstax.github.io/">HarnessTax</a></td><td>12/03 预印本；跨 Harness 成本归因、公开轨迹及工具入口</td><td>重复实验、跨任务迁移</td></tr></tbody></table>
+<p>GitHub Trending 与 AI Browser topic 已检查；普通 Browser4 CI 修复及项目工作空间 UI 不作为头条。</p>
+<h2>浏览器技术</h2>
+<p><strong>Chromium CSSOM View geometry utilities：</strong>12/04 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/1gxG12E8C7w">Intent to Ship</a>。getBoxQuads()、convertQuadFromNode()、convertRectFromNode()、convertPointFromNode() 拟默认启用，覆盖 Element、Text、Document。相比 getBoundingClientRect() 的轴对齐包围盒，可以处理变换、分片与节点间坐标映射；Firefox 已有受偏好设置控制的实现，WebKit 有开放实现工作。桌面暂定 Chrome 166，Android/WebView 未定。15 个专用 WPT 文件为验证基础；同步查询可能触发布局，跨源访问有约束。新颖性中（已有规范推进），工程价值高：有望改善 Browser Agent/Playwright 在变换元素上的准确点击。</p>
+<p><strong>Edge 后量子证书迁移：</strong>12/04 <a href="https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/">官方公告</a>计划于 2027/03/15 停止信任证书链中 CA 使用的 ECDSA P-256 密钥，包含 WebView2；2027 年初推进 Merkle Tree Certificates。区别于 12/04 日报的 Mozilla/Cloudflare 路线，此次新增明确 CA 信任截止日期。不是所有 P-256 叶证书当日一律失效，也不是已实施政策。建议提前盘点完整证书链、公私有 PKI 与跨平台握手。新颖性中，工程风险高。</p>
+<h2>端侧 AI</h2>
+<p><strong>Qe：</strong><a href="https://github.com/haschka/qe">原始仓库</a>；12/05 <a href="https://explainx.ai/blog/qe-qwen3-8-flash-next-cpu-inference-engine-2x-llama-cpp-claimed-vs-verified-december-2026">社区报道</a>。作者在 Core Ultra 7 265（8 P 核、12 E 核）上通过 decode 分阶段测量发现等分工作导致慢核拖长 barrier；改变调度后作者报告从 10.9 到 15.6 tok/s，llama.cpp 对照为 7.65 tok/s，使用同 checkpoint、同主机但不同版本及配置。模型权重 87.25 GiB，含预加载副本约需 95 GiB RAM，不能称为手机模型。仓库提供 make decode/score/alu 等基准入口，默认关闭推测解码。新颖性中（硬件特化调度），有研究价值但不是全新算法；AI 自主写引擎的说法未取得过程证据，不作为 RSI 成果。</p>
+<p>最后检查 llama.cpp 最新开放 PR，发现 ARMv8.6-A BFDOT #33837、Vulkan 原生 FP8 #33830 等候选；本期仅核实列表，未审计实现与性能，不提升为正式技术发现。<a href="https://github.com/ggml-org/llama.cpp/pulls">PR 列表</a>。</p>
+<h2>浏览器 × AI</h2>
+<p>FireAnt 的端云升级实验（AppVerse、GPT-5.4 Judge）：纯端 78.7%，纯云 91.2%，混合 84.6%，31.4% 轨迹升级。Verifier 本身也使用 GPT-5.4，逐轮检查会话，因此 31.4% 不是云端调用比例或隐私保证。建议 Browser Agent 实验分开记录本地执行、远端判断、升级接管的成本及授权；对结构化动作使用状态验证，而非仅信任模型判断。<a href="https://arxiv.org/html/2612.06285v1">原始论文 §8.6.1</a>。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>HarnessTax：把 Harness 的能力收益与上下文成本分开测量</h3>
+<p>12/03 UTC 提交，12/04 公告。<a href="https://arxiv.org/html/2612.05657v1">完整论文</a>、<a href="https://harnesstax.github.io/">项目与轨迹工具</a>。八种模型、Claude Code/Codex/Pi 三种 Harness、四个 Benchmark；固定模型时，多数成功率差距未达统计显著，成本差距却较大。Fable 5 在 Terminal-Bench 4.0 中 Claude Code 成本是 Pi 的 2.1 倍；Codex 在 TB2 高推理档启用 Subagent 的成本从 0.93 到 2.84 美元/次，成功率差异 -3.3 pp（区间 -13.3 至 +5.0 pp，15 个任务）。不能据此认定子 Agent 普遍无益。</p>
+<p>不同于 Freehand 的自主上下文机制，该研究逐项控制工具集合、描述、工具输出处理、压缩和子 Agent 等组件，尝试从调用轨迹定位开销。Observe（轨迹与成本）、Diagnose（成本归因）、Verify（受控实验）有证据；Improve 是研究者修改配置，Learn 未证明自动回流，非完整自主闭环。对于 RRSI，只需在冻结模型、固定环境及任务条件下加入同预算的精简 Harness 基线，记录实际 Token、工具调用、完成率与置信区间；不涉及具体工程优化，也不训练模型权重。新颖性中高（评估方法），深入研究价值非常高。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.06276v1">Ark §3–5</a>、<a href="https://arxiv.org/html/2612.06285v1">FireAnt §5–8</a>、<a href="https://arxiv.org/html/2612.05657v1">HarnessTax §6、8 与附录 C</a>，以及 <a href="https://github.com/haschka/qe">Qe 测量工具</a>。按开放发现、官方发布、论文及社区、已知仓库 PR 依次筛选；检查 source 聚合页近期归档，排除重复 NIM 调参与 Kitesurf 更新。Hacker News 12/05 归档访问失败，未穷尽各引擎提交、标准变更与全部新仓库；无独立代码或设备复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>端侧 AI 的效率不仅来自压缩模型，还来自改变模型必须处理的信息。</strong> Ark 在 Token 级决定什么信息值得保留精确记忆，FireAnt 用结构化接口减少视觉与工具描述开销。两者分别从模型架构及交互环境减少冗余。建议将每次执行的任务正确性与总成本联合评估，而不是只测模型生成速度。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
