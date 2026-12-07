@@ -1,0 +1,39 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-07
+date: 2026-12-07 09:35:00
+---
+
+<p><strong>观察窗口：</strong>12 月 6 日 09:35—7 日 09:35（北京时间），重要遗漏回溯七日。今日重点：12/03–04 公布的 FLUNG 并行语言流模型、Qwen4 混合注意力及大规模查表架构；12/06 llama.cpp 真机状态恢复流水线。未核实同等级的浏览器底层首发。以下为公开资料核查，不是本期独立实测。</p>
+<h2>今天最值得看</h2>
+<h3>1. FLUNG：语言模型不必每次前向计算只生成一个 Token</h3>
+<p>12/03 Black Forest Labs <a href="https://bfl.ai/research/flung">官方研究</a>与<a href="https://arxiv.org/html/2612.06003v1">论文</a>提出可扩展的语言流训练方法。连续噪声中的词嵌入在某个噪声阈值附近才开始显露 Token 身份；训练重点放在这个过渡区，使用变分 Flow Matching 的分类目标，配合归一化与缩放嵌入。不同于独立 Draft Model 加目标模型验证，FLUNG 直接对 128 Token 的块逐步去噪，可在结果稳定时提前停止。1B 受控实验使用相同数据、Tokenizer 和训练预算，流模型在并行生成时比离散扩散基线更能保留质量。</p>
+<table><thead><tr><th>8B 作者实验</th><th>每次前向计算生成 Token</th></tr></thead><tbody><tr><td>64 步/块</td><td>2</td></tr><tr><td>64 步上限，提前停止</td><td>4.8</td></tr><tr><td>32 步上限，提前停止</td><td>6.5</td></tr></tbody></table>
+<p>约 1T Token 从头训练。上述是前向计算效率，而非墙钟吞吐；最多 13 倍减少前向次数是相对教师模型的蒸馏结果，不能解释为手机推理快 13 倍。<a href="https://huggingface.co/black-forest-labs/flung-8b">权重</a>为 CC BY-NC 4.0 研究许可。新颖性高，值得深入研究；需验证小模型尺度、实际 TTFT/TPOT、工具调用准确性、流式输出稳定性和移动硬件算子，未见独立端侧复测。</p>
+<h3>2. Qwen4：把一部分模型能力变成可按需访问的查找表</h3>
+<p>12/04 Hugging Face 与 Qwen 团队的<a href="https://huggingface.co/blog/qwen4">技术说明</a>，<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Apache-2.0 权重</a>。此前 Qwen3.8-Flash-Next 已预览部分架构，本次是完整新一代模型及多 Runtime 落地，不是所有组件首次提出。文本解码器每四层包含三层 Gated DeltaNet 和一层 Qwen Sparse Attention；索引器以四个 Token 为组，选至多 512 组，注意力读取最多 2048 个已选 Token 加不足一组的尾部。每个 Token 维护四条残差流，经门控混合后共享 Attention/MoE 输出。第二层另有约 20.5B 参数的 N-gram PLE 查表，每 Token 只读取 16 行，用最近二元/三元组合提供局部信息。</p>
+<p>这里的核心差异是将权重存储与每 Token 实际计算解耦；35B 主干、约 3.8B 激活加上大型 PLE 后总量约 56B，不能用 3.8B 推算完整内存。与 Ark 的 Token 级路由不同，Qwen4 是层级混合与稀疏检索，并配合查表结构。新颖性中高，值得实测桌面端，未证明手机可运行。</p>
+<p>12/06 社区报道 <a href="https://newruntime.com/posts/strata-runs-alibaba-s-35b-qwen4-on-a-a5fa64/">Strata</a> 的低显存适配：<a href="https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata">原始模型包</a>声称 6GB GPU 或 16GB Mac 可启动，缺少低配机器的独立吞吐数据。Compact 权重 11.49GB 还需 11.52GB 查表文件，合计约 23GB 下载，不代表 6GB 总内存。36 条 Prompt 作者对照中 Compact/Balanced/Ultra 下一 Token 一致率分别为 89.3%/96.8%/97.6%，并非任务成功率。<a href="https://github.com/Niko1221/Strata/blob/main/docs/QWEN4_35B.md">工程文档</a>有 V100 多卡测试，不应外推至 6GB GPU。建议测量 RAM、SSD I/O、专家缓存命中率与真实任务质量。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/07 首次纳入本期</th><th>日期、成熟度与技术差异</th><th>跟踪信号</th></tr></thead><tbody><tr><td><a href="https://bfl.ai/research/flung">FLUNG</a></td><td>12/03 论文及研究发布；并行语言流模型；非商业权重</td><td>量化、推理后端、实际延迟</td></tr><tr><td><a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4</a> / <a href="https://github.com/Niko1221/Strata">Strata</a></td><td>12/04 技术文章，12/06 社区报道；查表与分层驻留；Strata 首发日期未确认</td><td>小显存实测、I/O、任务正确率</td></tr><tr><td><a href="https://global.fujitsu/en-global/pr/news/2026/12/04-02">PHOTON 模型转换</a></td><td>12/04 厂商新披露；原架构 6 月已公布；客户 PoC</td><td>转换算法、校准成本、权重</td></tr><tr><td><a href="https://github.com/chentong0/notetaker">NoteTaker</a></td><td>12/03 论文，12/04 arXiv 公告；学习跨任务经验更新策略</td><td>冻结权重对照、跨任务迁移</td></tr></tbody></table>
+<p>未将普通 CDP/MCP 封装或新仓库数量作为头条依据。Artificial Analysis AA-AgentPerf-Local 的原始发布日期是 9/29，而非 12/04 社区转载，故不作为新发。</p>
+<h2>浏览器技术</h2>
+<p>12/04 <a href="https://www.w3.org/groups/wg/webapps/activity/2026/">W3C WebApps 活动</a>显示 File API 与 Web Application Manifest 工作草案更新；12/05 <a href="https://www.w3.org/groups/cg/webextensions/activity/2026/">WebExtensions</a>讨论统一 Sidebar API、截屏区域参数等旧提案，未确认新的标准能力已正式发布。12/03 GPUWeb <a href="https://github.com/gpuweb/gpuweb/pull/11116">#11116</a> 是 bindless 依赖内存读取优化说明的开放 PR，不是已发布 API，未审计详细 diff，不升为重点。Chrome 标题为 December 2026 的 DevTools 文章实际发布于 11/13，不能当作今日新发。浏览器厂商及标准搜索未得到可确认的重大首发，覆盖不完整，不代表没有进展。</p>
+<h2>端侧 AI</h2>
+<h3>llama.cpp：把磁盘读取与 GPU Tensor 上传重叠执行</h3>
+<p>12/06 <a href="https://github.com/ggml-org/llama.cpp/pull/33938">Draft PR #33938</a>。原先恢复 slot 状态时串行读取 KV 范围并上传；新方案使用可复用的 pinned host buffer 环形块、后台读取与前台上传并行。Linux 可用 O_DIRECT/io_uring，其他情况回退。Jetson Orin Nano Super 8GB，Llama 3.2 3B Q4_K_M、Q8 KV、冷文件、393MiB/8K Token 状态，五次作者测试：</p>
+<table><thead><tr><th>方式</th><th>平均恢复时间</th></tr></thead><tbody><tr><td>原实现</td><td>432.9 ms</td></tr><tr><td>流水线 pread</td><td>212.2 ms</td></tr><tr><td>io_uring QD16</td><td>129.2 ms（3.35 倍加速）</td></tr><tr><td>重新 Prefill（作者参考）</td><td>8.8 s</td></tr></tbody></table>
+<p>作者报告字节级流测试、ThreadSanitizer 及恢复后只对新 Query 进行 Prefill 的检查；未证明所有输出一致。新颖性中（已有 I/O 流水线机制应用到推理状态恢复），真机实测价值非常高；当前为 opt-in 草案，未合并。建议验证切换标签或 Agent 恢复时的冷/热文件差异、P95、并发、磁盘磨损及隐私隔离。</p>
+<h3>PHOTON：已训练 Transformer 向层级架构转换</h3>
+<p>12/04 <a href="https://global.fujitsu/en-global/pr/news/2026/12/04-02">富士通公告</a>，原始<a href="https://aclanthology.org/2026.acl-long.1778/">ACL 2026 论文</a>与<a href="https://global.fujitsu/en-global/technology/research/article/topics/202606-photon-architecture">6/24 技术文章</a>描述底向上压缩、顶向下局部解码和递归生成。新进展是已有权重的转换以及 35B A3B 新训练模型；厂商报告约百万 Token 长文并行处理时 Laguna S 2.1 与 Inkling 2 Small 分别达到转换前 11.4 倍、9.3 倍吞吐。未公开完整转换算法、独立复测或手机性能，不能把云 GPU 长文本并行吞吐等同单会话速度。新颖性中高（转换机制待披露），研究价值高，暂不建议直接投入复现。</p>
+<h2>浏览器 × AI</h2>
+<p>Qwen4 的 PLE 和 Strata 的分层权重驻留表明，浏览器 AI Runtime 可以将查表、频繁访问权重、临时状态按不同访问模式管理，而非全部放在 GPU。建议在可控页面任务对比全驻留、CPU/SSD 读取与预取，记录模型 TTFT/TPOT、页面 P95 帧延迟、内存和正确率；FLUNG 则需要验证块式输出是否适合工具调用和增量 UI。以上为工程假设，非现成的 WebGPU 实现。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>NoteTaker：经验的价值应由后续任务验证</h3>
+<p>12/03 UTC 提交，12/04 公告，<a href="https://arxiv.org/html/2612.06319v1">论文</a>与<a href="https://github.com/chentong0/notetaker">项目</a>。任务模型冻结，独立 Notebook Model 在每次任务后重写文本笔记；训练先进行教师监督，再用短任务流强化学习，只将更新后的任务奖励归因给能影响这些任务的笔记更新。区别于 HoMe 的记忆插件搜索，此处主要学习记忆更新模型的权重。Qwen3.5-9B 任务模型在 AppWorld、ALFWorld、MiniGrid 的 40 任务保留流平均成功率由 33.6% 提至 53.8%；作者报告对未见工具和环境具有一定迁移性。八任务片段训练可迁移至更长任务流，尚无独立复测。</p>
+<p>Observe：任务轨迹与奖励；Diagnose：模型抽象经验，未证明独立失败根因分类；Improve：改写笔记并在研究阶段训练更新模型；Verify：后续任务及保留集；Learn：持续文本经验积累。非浏览器生产闭环，缺真实 Canary、跨引擎验证与自动代码晋级。新颖性中高，研究价值高。对当前冻结权重的 RRSI，不能直接复用训练方法作为既有 Harness 成果，但可比较固定模型的笔记更新策略，用不同后续任务流配对验证经验是否泛化，同时保留空笔记及旧笔记对照。不要把当前任务总结质量作为唯一奖励。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.06003v1">FLUNG</a>、<a href="https://huggingface.co/blog/qwen4">Qwen4 架构</a>、<a href="https://github.com/ggml-org/llama.cpp/pull/33938">状态恢复 PR</a>、<a href="https://arxiv.org/html/2612.06319v1">NoteTaker</a> 和 <a href="https://aclanthology.org/2026.acl-long.1778/">PHOTON 原始论文</a>。本期先开放发现，再检索厂商及标准、论文与社区，最后检查已知仓库 PR。已读取 source 聚合页并对照近期摘要去重。Hacker News 12/06 归档访问失败；GitHub Trending 可读但新仓库覆盖不完整；未穷尽 Chromium、WebKit、Mozilla、Edge、Opera、Brave、WHATWG、TC39 逐条变更。没有独立代码或设备复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>端侧推理的设计空间应该同时考虑计算、访问模式与状态恢复，而不只是每 Token 的激活参数。</strong> FLUNG 改变生成步长，Qwen4 将部分信息转为稀疏查表，llama.cpp 将状态恢复的磁盘与 GPU 开销重叠。建议优先复现可测量的状态恢复流水线，而将 FLUNG 作为中长期模型架构研究；RRSI 独立主线关注 NoteTaker 的跨任务经验验证，不要求训练模型权重。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
