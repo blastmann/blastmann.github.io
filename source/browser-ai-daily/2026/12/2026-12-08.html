@@ -1,0 +1,41 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-08
+date: 2026-12-08 09:20:00
+---
+
+<p><strong>观察窗口：</strong>12 月 7 日 09:20—8 日 09:20（北京时间），重要遗漏回溯七日。今日重点是 wasmdroid 浏览器内 Android 运行环境和 SKS 可执行备选方案搜索；另关注已合并的 GLM-ASR 变长音频编码及 Harness 敏感性审计。以下均为公开资料核查，不是本期独立设备实验。</p>
+<h2>今天最值得看</h2>
+<h3>1. wasmdroid：将 Android 17 的运行环境放进浏览器</h3>
+<p>12/07 <a href="https://news.ycombinator.com/front?day=2026-12-07">Hacker News</a> 与<a href="https://appdevelopermagazine.com/wasmdroid-runs-android-in-browser/">第三方报道</a>出现该项目。12/06 已有社区记录，准确首发时刻未核实。与云手机视频流或仅模拟界面的网页不同，<a href="https://github.com/Aditya1404Sal/wasmdroid">项目说明</a>基于既有 <a href="https://github.com/pithings/unkernel">unkernel</a> 的 WASM Linux 内核，加入 Android 所需 binder、BPF 和触屏支持；ARM64 用户空间指令经 JIT 转成 WASM，4/8 个逻辑 CPU 共享内存，Mesa virgl 图形指令最终由 WebGL2 执行。使用预启动快照、按需加载镜像和 OPFS 持久化降低再次启动成本。</p>
+<table><thead><tr><th>作者披露</th><th>边界</th></tr></thead><tbody><tr><td>首次约 620 MB 下载</td><td>系统镜像约 900 MB，剩余按需加载</td></tr><tr><td>4 CPU 时约 3 GB Tab 内存</td><td>不是手机低内存适配结果</td></tr><tr><td>JSPI</td><td>桌面 Chrome/Edge 或 Android Chrome；不支持 iOS</td></tr><tr><td>网络</td><td>当前 README 描述 Wisp TCP/WebSocket 代理，限 Web 端口、无 UDP；早期第三方报道的无网络描述与现版不一致</td></tr></tbody></table>
+<p>技术新颖性中高（系统集成，不是新发明的 WASM 内核或 CPU 模拟器），研究及实测价值高。潜在用途是在可控环境中构造 Mobile/Browser Agent 可重置实验台，验证跨任务状态隔离、APK 兼容性与可重复性。<a href="https://wasmdroid.dev/">Demo</a>入口可读，但需 JavaScript，本期没有启动 Android 或安装 APK；快照生成工具尚未完整开源，不可视为已可完全复现的测试平台。</p>
+<h3>2. SKS：搜索失败的主方案不一定要全部丢弃</h3>
+<p>12/04 UTC 提交、12/07 arXiv 公告的<a href="https://arxiv.org/html/2612.07459v1">论文</a>提出在 GPU Kernel 搜索中，从一次模型生成同时构造 Main 和至多一个由核心改动形成的可单独执行的 Backup。候选评分不仅考虑眼前收益，还考虑主方案失败时备用实现的后续价值与剩余验证预算。不同于仅保留最优分支或重新生成候选，备用方案在生成时已保存源码，可延迟编译和测试。</p>
+<table><thead><tr><th>59 个 KernelBench 任务，每题最多 20 个候选槽</th><th>SKS</th><th>强对照 Greedy Search</th></tr></thead><tbody><tr><td>相对 PyTorch eager 几何平均加速</td><td>2.196×</td><td>2.136×</td></tr><tr><td>达到 1.05× 的任务</td><td>37</td><td>29</td></tr></tbody></table>
+<p>作者测试 133 个 Backup，其中 11 个改善当前最优实现，4 个任务首次达标依赖 Backup。Level 2 融合算子的几何平均速度 Greedy 反而较高（3.113× 对 2.916×）。预算按候选槽而非相同 Token、实际时间或金额控制，不能宣称相同总成本的全面优势。<a href="https://github.com/wyffffff/speculative-kernel-search">研究代码</a>已确认可访问，尚未运行。技术新颖性中高，研究价值高；当前 RRSI 可借鉴候选备份和预算管理，不要求进入具体算子性能优化。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/08 首次纳入本期</th><th>时间、技术差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://github.com/Aditya1404Sal/wasmdroid">wasmdroid</a></td><td>12/06 社区记录，12/07 社区报道；浏览器内 Android 原型</td><td>快照工具、跨浏览器、内存与设备支持</td></tr><tr><td><a href="https://github.com/wyffffff/speculative-kernel-search">SKS</a></td><td>12/04 论文、12/07 公告；可执行备选候选搜索</td><td>等成本对照、跨任务迁移</td></tr><tr><td><a href="https://arxiv.org/abs/2612.06911">HSA</a></td><td>12/04 论文、12/07 公告；Harness 敏感性审计，代码待公开</td><td>真实故障注入、独立复测</td></tr><tr><td><a href="https://github.com/tinybrowser-dev/tinybrowser">tinybrowser</a></td><td>12/04 第三方报道，原始首发日期未确认；Rust 独立可嵌入浏览器，支持 WASM、CDP/WebDriver；实验阶段</td><td>独立 WPT、内存、真实站点兼容性</td></tr></tbody></table>
+<p>tinybrowser 的差异在于可独立嵌入的浏览器实现，不是 CDP 包装；但尚未核实与其他轻量引擎的独立基准，暂列观察。未将普通 WebLLM 聊天封装或 Agent UI 提升为头条。</p>
+<h2>浏览器技术</h2>
+<p>12/07 W3C 发布 <a href="https://www.w3.org/TR/2026/CRD-service-workers-20261207/">Service Workers Nightly 候选推荐草案</a>，<a href="https://www.w3.org/TR/">标准目录</a>同日更新 CSS Color 4。属于标准推进，未确认本次新引入重大机制。<a href="https://groups.google.com/a/chromium.org/g/blink-dev">blink-dev</a>中 Enhanced Canvas TextMetrics 继续协调 WebKit CanvasTextShaping 提案，RTP 扩展头加密继续审查；不是已稳定发布的新能力。<a href="https://blogs.opera.com/desktop/">Opera 142</a>于 12/07 发布，<a href="https://brave.com/blog/search-subdomains/">Brave Search</a>同日增加默认无 AI、安全搜索子域名，均不作为底层创新头条。</p>
+<h2>端侧 AI</h2>
+<h3>vLLM：GLM-ASR 编码器按实际音频长度计算</h3>
+<p>12/02 提出、12/07 合并的 <a href="https://github.com/vllm-project/vllm/pull/71298">PR #71298</a> 将固定 30 秒窗口的有效帧打包为变长序列，用 cu_seqlens 隔离各段注意力，重置每段旋转位置编码并保留逐段投影。该方案延续已用于 Qwen2-Audio 的 packed-varlen 机制，卷积仍采用原有 padding；创新是无 padding mask 编码器的适配，而非新 Attention 算法。</p>
+<table><thead><tr><th>RTX 5090，BF16，300 段音频，32 并发</th><th>原实现</th><th>优化后</th></tr></thead><tbody><tr><td>吞吐</td><td>55.72 req/s</td><td>106.29 req/s</td></tr><tr><td>平均 TTFT</td><td>347.5 ms</td><td>133.7 ms</td></tr><tr><td>P99 TTFT</td><td>554.8 ms</td><td>295.2 ms</td></tr><tr><td>LibriSpeech WER</td><td>1.525%</td><td>1.638%</td></tr></tbody></table>
+<p>128 并发原实现 OOM，新实现三轮均完成 300 请求。去除参与注意力的 padding 会改变输出，不能宣称无损。以上为贡献者三轮测试，不是手机实测。技术新颖性中，工程价值高，建议端侧语音 Runtime 对比不同音频长度、单并发、实时流式识别、准确率和能耗。</p>
+<h3>llama.cpp Vulkan：复用已录制的 command buffer</h3>
+<p>12/07 <a href="https://github.com/ggml-org/llama.cpp/pull/34011">开放 PR #34011</a> 是旧 PR #24720 的重整：计算图不变时重放 GPU 命令，减少 CPU 重录造成的执行空档。作者 RTX 5090 测试八模型几何平均吞吐增益 5.8%，Qwen3-0.6B Q4_0 从 959.3 到 1153.8 tok/s（20.3%）。不是新 Vulkan API，未合并、未验证移动 GPU。新颖性中，实测价值高，重点检查图变化、资源生命周期和命令同步。</p>
+<h2>浏览器 × AI</h2>
+<p>12/04 提交、12/07 公告的<a href="https://arxiv.org/html/2612.07780v1">非视觉交互 Computer-Use Agent 研究</a>以 8 位盲人读屏用户三周日志中的 1,258 条指令、12 个桌面应用为基础评价五种 Agent。表现最好的 Agent 完成率 52.5%，其部分完成任务平均完成 68.3% 的必要步骤。研究不是新模型，也不是开放 Web 整体能力排名；价值在于真实任务与步骤级失败分类。浏览器 Agent 应同时检查 Accessibility Tree、用户约束、终止条件及任务最终状态，而不是只看截图操作成功。新颖性中，评估价值高。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>Amazon HSA：固定模型，扰动 Harness，检查成功率是否掩盖失败</h3>
+<p>12/04 UTC 提交，12/07 公告的<a href="https://arxiv.org/html/2612.06911v1">论文</a>对七类配置做 19 项单变量改动，11 个模型、五个系列；同时测量工具路由、证据来源、复查失败及恢复能力，并以未改动 Harness 的重复运行估计噪声。30 个相似工具放在真实工具之后，最大成功率下降 9 个百分点；随机混排最大下降 24 个百分点。短重试规则恢复瞬时空结果导致的 57–70% 成功损失，但三模型中只有两个超过噪声。未知字段被填入猜测值、空工具结果后仍作答，说明最终成功率可能掩盖危险行为。</p>
+<p>Observe：采集任务及轨迹；Diagnose：单变量扰动归因；Improve：研究者修改 Prompt/重试/拒答机制；Verify：重复运行与多基准；Learn：尚无自动回流。未证明自主进化，代码计划录用后发布。新颖性中高，RRSI 研究价值非常高。与 HarnessTax 成本归因不同，HSA 研究执行可靠性。建议冻结模型与任务，独立注入空搜索结果、工具描述变动及错误返回，观察真实证据是否仍支持最终答案；保持原始任务的保留集及不扰动基线。</p>
+<p>SKS 则覆盖候选生成、实际编译/正确性/性能验证、备选记录，属于研究级搜索闭环；尚无浏览器跨引擎或生产 Canary 证据。可迁移的是分支策略，而非直接把 KernelBench 成绩当作 Harness 改进收益。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://github.com/Aditya1404Sal/wasmdroid">wasmdroid</a>、<a href="https://arxiv.org/html/2612.07459v1">SKS</a>、<a href="https://arxiv.org/html/2612.06911v1">HSA</a> 与 <a href="https://github.com/vllm-project/vllm/pull/71298">GLM-ASR PR</a>。另有 <a href="https://arxiv.org/html/2612.06385v1">HARNESS-SHIFT</a>（12/03 提交、12/07 公告）研究候选规则分歧处的主动标注；简单早期选择器可匹配部分收益，暂列低优先级，不把该结果当作普遍自主进化证据。</p>
+<p>检索覆盖开放发现、厂商与标准、arXiv/Hacker News/GitHub Trending，最后检查 llama.cpp、vLLM、GPUWeb/WHATWG PR 与 TC39 提案列表。已读 source 归档近期摘要去重；WebKit、Mozilla、Edge 官方搜索和网络媒体、端云协同专门主题覆盖有限，未穷尽各引擎变更和新仓库。没有独立代码、真机或 Demo 执行测试。</p>
+<h2>今天的一个判断</h2>
+<p><strong>下一阶段的 Agent 实验环境应当具备可重置的状态、可保留的候选分支，以及独立的故障扰动评估。</strong> wasmdroid 提供本地实验环境的新候选，SKS 提供减少搜索浪费的候选保存方法，HSA 提供对执行可靠性的检查思路。它们不是已集成的系统。建议先用同一冻结模型、固定任务与独立保留集比较单最优候选和带 Backup 的搜索，再对入选 Harness 做故障扰动；所有资源成本分别记录。</p>
+<p><a href="/browser-ai-daily/">返回日报归档</a></p>
