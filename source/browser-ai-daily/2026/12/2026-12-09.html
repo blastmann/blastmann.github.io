@@ -1,0 +1,40 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-09
+date: 2026-12-09 09:22:00
+---
+
+<p><strong>观察窗口：</strong>12 月 8 日 09:22—9 日 09:22（北京时间），重要遗漏回溯七日。今日重点为单次端侧结构化决策的跨平台落地与 LoopSeer 循环 MoE 推测解码。所有实验数据来自原作者或贡献者，未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Google：结构化决策不再需要逐 Token 生成 JSON</h3>
+<p>12/08 <a href="https://developers.googleblog.com/on-device-structured-decisions-in-google-ai-edge-gallery/">Google AI Edge 官方发布</a>将 Boolean、Choice、Score 三类决策带入 Android ML Kit GenAI Decisions API（Alpha）及跨平台 MediaPipe Decision Maker。不同于生成 JSON 再解析，它直接对预定义选项评分；Android AICore 管理共享 Gemini Nano，APK 不必捆绑模型，但系统仍占用模型存储和运行内存。厂商报告单次评分相对多 Token 生成快 3.8–5.5 倍、能耗降低超过 50%，不是所有设备或完整 Agent 任务的实测。</p>
+<table><thead><tr><th>后端</th><th>执行差异</th></tr></thead><tbody><tr><td>EmbeddingGemma 2（270M/440M/740M）</td><td>双编码器，选项向量预计算；文本、视觉、音频随模型而异</td></tr><tr><td>Gemma 4 E2B/E4B</td><td>单次 Prefill 获取评分，适合复杂规则</td></tr><tr><td>Laya / GLiNER2.5-Decide（149M/166M）</td><td>交叉编码器，联合处理输入与候选，长选项集可能需要多次执行</td></tr></tbody></table>
+<p><a href="https://developers.google.com/edge/mediapipe/solutions/decision/decision_maker">技术文档</a>说明 Web 默认使用 WebGPU，外部权重 litertlm 模型必须使用 WebGPU，CPU 回退仅限部分内联模型。选项缓存减少重复编码，不消除随候选数增长的评分开销。该机制与 11/21 已报道的 Edge Decisions API、Opera WebAI 类似，故新颖性为中高（跨平台落地与统一多后端），不是首次提出单次决策。值得实测：非常高。用相同网页意图、工具选择任务对比规则、双编码器、单次 logits 和 JSON 生成，测准确率、拒答校准、P95 延迟与能耗。置信度不等于授权。</p>
+<h3>2. LoopSeer：循环 MoE 推测解码需要控制候选树的专家读取成本</h3>
+<p>12/08 arXiv <a href="https://arxiv.org/list/cs.CL/new">公告</a>的<a href="https://arxiv.org/html/2612.10513v1">论文</a>针对重复执行共享 MoE 核心的模型：随候选树变宽，更多专家被激活，验证并行可能反而受权重带宽限制。方法将 Draft 特征按前段、循环核心、后段对齐，跨请求按候选路径存活概率分配有限验证槽位，同步执行循环，并确保 ShortConv 只读当前候选的祖先路径，避免兄弟节点状态互相污染。与 RIVET 的动态专家裁剪不同，它在完整目标计算内控制候选树及循环因果关系。</p>
+<table><thead><tr><th>H200，作者 Decode 测试（排除 Prefill）</th><th>相对普通自回归</th></tr></thead><tbody><tr><td>原生 MTP，无额外 Draft 权重</td><td>1.78–2.11×</td></tr><tr><td>外部 DFlash-2</td><td>2.02–2.37×</td></tr><tr><td>批量服务</td><td>1.47–2.22×</td></tr></tbody></table>
+<p>同 GPU 跨引擎对照中，2DSD 在部分循环深度吞吐更高；增益不是相对最强方法全面翻倍。两种目标权重约 20.16 GB，非手机测试，完整代码公开状态未核实。新颖性中高，研究价值高；重点验证单会话不同循环深度的专家带宽、候选宽度、输出分布一致性与完整任务耗时。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/09 首次纳入本期</th><th>差异及成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://developers.google.com/edge/mediapipe/solutions/decision/decision_maker">MediaPipe Decision Maker</a></td><td>12/08 官方披露；统一结构化评分接口，多模型后端</td><td>移动设备校准、WebGPU 与 CPU</td></tr><tr><td><a href="https://arxiv.org/html/2612.10513v1">LoopSeer</a></td><td>12/08 公告；循环 MoE 候选森林验证，论文</td><td>代码、跨硬件复测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.10445">Anydev-Auto</a></td><td>12/07 提交、12/08 公告；双层进化及配对重放，研究系统</td><td>独立验收器、跨任务迁移</td></tr></tbody></table>
+<p>开放发现及 GitHub Trending 中看到 OpenBrowse、Browsentic 等现有浏览器控制整合项目，未发现足够新机制证据，不作头条。TraceGate 出现在 12/08 公告，但摘要提交日期显示 9/14，日期不一致，列研究观察而非确认新首发。</p>
+<h2>浏览器技术</h2>
+<h3>Chromium Translator API：Android 的资源与隔离约束</h3>
+<p>近期 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/0h0ewrz-Kh0">Web-Facing Change PSA</a>描述 M161 Android（含 Custom Tabs）的本地纯文本翻译：语言包按需下载，隔离 utility 进程运行，空闲时卸载模型。初始限制为 RAM 不超过 2 GB 不可用、需要下载时受 5 GB 剩余磁盘及流量节省限制、每 profile 同时最多两个 origin、单次 256 KiB UTF-8。Android WebView 不支持（依赖 Component Updater）；Gecko 负面意见、WebKit 未表态。不是新翻译算法，工程价值高，值得验证 WebView 与 Chrome 的能力探测、进程回收和离线行为。</p>
+<p><a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/y3IiyoNChfE">Menu elements Intent to Ship</a>计划 M162 桌面、Android、WebView 支持六种菜单相关 HTML 元素，原生键盘导航和无障碍语义；WHATWG 规范仍需详细审查，非稳定发布。<a href="https://developer.chrome.com/blog/css-wrapped-2026">CSS Wrapped</a> 12/08 汇总年度 33 项能力，不作为新技术首发。<a href="https://webmachinelearning.github.io/webmcp/">WebMCP</a> 12/08 更新社区草案，未核实新增机制，不重复报道。</p>
+<h2>端侧 AI</h2>
+<h3>llama.cpp：三级稀疏 KV SSD 缓存</h3>
+<p>12/08 <a href="https://github.com/ggml-org/llama.cpp/pull/34111">开放 PR #34111</a>针对 qwen4exp QSA，将索引键和 GDN 状态保留于显存，稀疏注意力 KV 由显存暂存、RAM 池和 NVMe 文件提供。不同于 12/07 状态恢复流水线，这是推理期间的常驻层级。贡献者在 Windows 11、RTX 5060 Ti 16GB、32GB RAM、Qwen4-35B-A3B UD-Q2_K_XL 上报告：8K Q8 KV 贪心 64 个 Token 与基线一致，62.14 vs 60.16 tok/s；16 文档困惑度 2.5598 vs 2.5525。作者还演示 1M 配置的 KV 相关显存指标 1506 MiB（不含 MoE cache），不是全长填满后的任意长文正确性证明。未验证 Linux/macOS 或非 CUDA 后端，不宜宣称普遍无损。新颖性中高，桌面实测价值高。</p>
+<p>同日 <a href="https://github.com/ggml-org/llama.cpp/pull/34124">Draft PR #34124</a>为 Metal Flash Attention 支持 K/V 不同精度；Qwen3-30B-A3B 测试 F16/F16 的 Prefill/Decode 为 294.81/50.49 tok/s，F16/Q4 为 373.05/45.98。支持低内存配置不代表 Decode 更快。贡献者报告 5758 项后端评估通过；尚未合并、未独立测试。值得 Apple Silicon 团队跟踪。</p>
+<h2>浏览器 × AI</h2>
+<p>建议将结构化决策作为 Browser Agent 的独立本地组件：输入页面文本、截图或 DOM 证据，输出有限候选评分；低置信度任务升级通用模型，敏感动作由确定性权限和实际状态检查决定。与 FireAnt 的 API-first 环境互补：工具动作空间有限时可以先测试 149M 级交叉编码器或双编码器，而不是默认每轮生成 JSON。该设计是建议，未实际实现，置信度阈值需独立校准。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>Anydev-Auto：允许 Verifier 的过程规则进化，但不允许验收标准随之改变</h3>
+<p>12/07 提交、12/08 公告的<a href="https://arxiv.org/html/2612.10445v1">论文</a>将 Coding Worker 与有状态 Verified Harness 分开；每轮记录实测证据并检查退出条件，跨轮由 Cognitive RSI Agent 诊断遗漏、修改允许的过程规则，在相同历史状态上配对重放。验收器、质量阈值、任务要求及 RSI Agent 自身不在可修改范围。当前 Stage 2 仍需人工批准，完全自动采纳是未来阶段。作者明确最大收益来自此前人工参与的 Stage 1，而非 Stage 2 全自动进化。</p>
+<table><thead><tr><th>同一初始快照，LingBot-VA / Jetson AGX Thor</th><th>延迟</th></tr></thead><tbody><tr><td>无指导 Worker</td><td>2976.67 ms</td></tr><tr><td>初始 Verifier</td><td>2588.36 ms</td></tr><tr><td>进化后 Verifier</td><td>1313.80 ms</td></tr></tbody></table>
+<p>Stage 2 第三次修订获采纳：2 个 Reopen 案例修正、6 个 Protect 案例保持原决定，前两次回滚。另一次 Deformable DETR 同模型经验复用输入 Token 4125K→226K，不能视为跨任务普遍收益。单次 API 费用约 110–125 美元，不含硬件及人工。Observe 实测轨迹、Diagnose 17 项程序化检查、Improve 过程规则、Verify 配对重放与独立验收、Learn 人工批准采纳均有研究证据，未证明浏览器生产自主闭环。新颖性中高，RRSI 研究价值非常高：先以固定模型和任务验证 Reopen/Protect，不需要做具体 Runtime 优化。</p>
+<h3>TraceGate：结构正确的执行轨迹仍可能包含错误证据</h3>
+<p><a href="https://arxiv.org/html/2612.08011v1">论文</a>使用 Rust/Tauri 原型归一化 235 条本地轨迹、15153 事件，在 192 条结构干净轨迹上生成 1242 个故障。只看状态、平面事件、类型化图门禁的召回率分别为 50.6%、75.0%、93.7%；所有门禁均漏掉 78 个状态正常但输出内容被替换的故障。控制样本按结构检查选取，不能外推生产误报率。单工作站、合成故障；语义层未评估。Observe、结构 Diagnose、Verify 有证据；自然失败自动升级为端到端回归及 Learn 尚未实现。价值是将执行证据完整性与任务语义正确性分离，非完整 RSI。12/08 列表与摘要的 9/14 提交日期冲突，不认定为本周首发。</p>
+<h2>开源与论文</h2>
+<p>优先精读 <a href="https://arxiv.org/html/2612.10445v1">Anydev-Auto</a> 第 3、4.2、4.4 节，<a href="https://developers.google.com/edge/mediapipe/solutions/decision/decision_maker">Decision Maker</a> 后端与缓存文档，<a href="https://arxiv.org/html/2612.10513v1">LoopSeer</a> 第 3、4 节，以及 <a href="https://arxiv.org/html/2612.08011v1">TraceGate</a> 第 5–8 节。已读近期 source 索引去重；检索包含开放关键词、各厂商博客、W3C/Chromium、arXiv/Hacker News/GitHub Trending、最后检查已知仓库 PR。TC39 官方列表访问失败，GitHub 镜像可读；未穷尽新仓库或各引擎变更，网络媒体和端云专门主题覆盖有限。没有独立代码、设备或 Demo 实测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>把决策、求解和验收分开，可能比让一个通用模型负责所有环节更合理。</strong> 本地有限选项评分可以降低执行成本，通用模型负责复杂求解；Harness 的过程引导允许迭代，而独立验收标准保持固定。建议优先安排 Decision Maker 的同任务端侧对照及 Anydev-Auto 的 Reopen/Protect 配对重放实验。</p>
