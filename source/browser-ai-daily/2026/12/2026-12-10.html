@@ -1,0 +1,38 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-10
+date: 2026-12-10 09:26:31
+---
+
+<p><strong>观察窗口：</strong>12 月 9 日 09:26—10 日 09:26（北京时间），重要遗漏回溯七日。本期重点为全双工交互架构及 AMD NPU 后端开放。论文、厂商及 PR 数据均未独立实测。</p>
+<h2>今天最值得看</h2>
+<h3>1. AmphionLive：语音交互与后台 Agent 求解并行</h3>
+<p>12/09 arXiv 公告的<a href="https://arxiv.org/html/2612.13684v1">技术报告</a>提出一个持续监听的语音前端与异步任务 Agent 分离的开放系统。流式音频编码器、Thinker、独立流式 TTS 和打断判断头协同，每 80 ms 决定监听、说话、调用工具或让出话轮。用户可以在后台任务未完成时继续说话、输入文字或纠正任务。相比传统 VAD 驱动的串行 ASR→LLM→TTS，后台执行不必阻塞交互；相比已有 Moshi 等并行语音模型，新增价值是结合异步委托、混合输入和可复用 Agent Harness，而非首次实现全双工。</p>
+<table><thead><tr><th>Full-Duplex-Bench v1.0</th><th>回复延迟</th><th>提前抢话比例</th></tr></thead><tbody><tr><td>AmphionLive 9B</td><td>1.00 s</td><td>4.2%</td></tr><tr><td>Moshi</td><td>0.44 s</td><td>84.9%</td></tr><tr><td>PersonaPlex 7B</td><td>0.68 s</td><td>17.6%</td></tr><tr><td>VoiceChat 11B</td><td>0.85 s</td><td>17.6%</td></tr></tbody></table>
+<p>作者报告并非独立设备测试，80 ms 是决策周期而非端到端回复延迟。公开报告提供 1.7B/4B/9B 模型及合成双通道语料；<a href="https://github.com/AmphionTeam/AmphionLive">代码入口</a>和<a href="https://amphionlive.github.io">演示入口</a>来自论文，未执行演示。新颖性中高，研究及实测价值高。浏览器端建议测试前端打断、后台任务取消确认、权限隔离、音频回声及弱网端云交互；停止播放并不等于撤销已经执行的工具动作。</p>
+<h3>2. FastFlowLM：AMD XDNA2 NPU 后端设计开放</h3>
+<p>七日补推：<a href="https://github.com/ROCm/FastFlowLM">官方 README</a>明确公告日期为 12/04，12/09 出现<a href="https://xenospectrum.com/en/fastflowlm-npu-backend-open-source/">第三方报道</a>，不是今日首发。此前已经存在的 Ryzen AI 专用 Runtime 此次开放 engine、NPU kernel 源码及 Q4NX 转换器的开发套件。目录 API 已确认包含 FLM_DLL、FLM_Pybind、FLM_Xclbin、FLM_Q4NX_Converter 和 aie2p-launchlib。<a href="https://github.com/ROCm/FastFlowLM/tree/main/flm-dev-kit">开发套件</a>允许研究硬件编译及权重转换，而非只调用黑盒 API。README 区分 MIT 源码和预编译 NPU kernel 二进制的独立许可，不能理解为所有二进制或驱动均已开源。</p>
+<p><a href="https://github.com/ROCm/FastFlowLM/releases/tag/v1.0.15">12/07 v1.0.15</a>新增 Qwen4、MiniCPM5 和 DFlash 2 支持，作者报告 Qwen3.5 4B Prefill 最高 2.9×、Decode 约 1.24×（相对该项目此前版本的发布说明，未独立复测）。11/23 已支持 HIP iGPU 后端，不代表同一计算图自动跨 NPU/GPU 分配。新颖性中（开放实现而非新算法），工程研究价值高。建议在同设备、同精度下测 NPU/iGPU/CPU 的任务成功率、首字延迟、生成速度、系统内存与能耗；尚未构建开发套件。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/10 首次纳入本期</th><th>差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/html/2612.13684v1">AmphionLive</a></td><td>12/09 公告；全双工前端加异步委托，研究发布</td><td>真实设备、打断与取消、端云延迟</td></tr><tr><td><a href="https://github.com/ROCm/FastFlowLM">FastFlowLM</a></td><td>12/04 后端开放；已有 Runtime 的新技术披露</td><td>可复现构建、NPU 算子、许可</td></tr><tr><td><a href="https://arxiv.org/html/2612.12582v1">HarnessNet</a></td><td>12/08 提交、12/09 公告；学习型反馈控制器</td><td>跨模型/环境与独立测试</td></tr></tbody></table>
+<p>开放检索发现 LumaBrowser 等集成项目，没有足够的底层差异证据，不作头条。tinybrowser 和 Kitesurf 已在近期索引出现，不重复报道。</p>
+<h2>浏览器技术</h2>
+<p>过去24小时未核实达到头条门槛的全新浏览器底层机制。Chrome <a href="https://developer.chrome.com/docs/crux/release-notes">12/08 CrUX 更新</a>在 BigQuery 增加 soft navigation 的 FCP 与导航类型，API 上月已有，属于测量覆盖扩展。官方同时观察到移动 LCP/FCP 改善但尚未确认原因，不能归因于特定 Chrome 优化。<a href="https://github.com/whatwg/html/pull/13393">WHATWG #13393</a>（12/08）讨论 document.close() 的延迟模块脚本执行时序，仍是开放 PR；12/09 #13403 为编辑协调，不作为新机制。<a href="https://github.com/puppeteer/puppeteer/releases">Puppeteer 26.1.0</a>（12/09）增加 WebMCP outputSchema 暴露及输入可视化，属于已有接口的工具链支持，不是新 Web 标准。</p>
+<h2>端侧 AI</h2>
+<h3>量化让模型推理变慢的另一种原因：思考停止延迟</h3>
+<p>12/08 提交、12/09 公告的<a href="https://arxiv.org/html/2612.12635v1">论文</a>发现低比特量化可能降低思考结束标记的选择概率，引起额外生成。提出 Think-Budget 与 No-Rep：预算到达时强制结束思考，预算内减少重复复查。Qwen3.6-27B W4A4 GPQA 平均输出从 9924 降至 7578 tokens，正确 162/198→173/198；DeepSeek-V4-Flash W4A4 AIME 从 17672 降至 10009 tokens，正确率 92.22%→95.55%。作者估算分别加速 1.31×、1.77×，依据 Token 数且假设每 Token 成本不变，不是真实墙钟性能。过紧预算会降低绝对准确率。新颖性中高（量化与停止策略的耦合诊断），值得在固定预算、固定任务下验证实际耗时、长尾及截断率。</p>
+<h3>llama.cpp：Draft 与 Target 共享计算缓冲区</h3>
+<p>12/09 <a href="https://github.com/ggml-org/llama.cpp/pull/34202">开放 PR #34202</a>利用两种上下文不同时计算的性质，复用临时计算缓冲区；仅同设备、同 buffer type 且无 pipeline parallelism 时启用。各自计算图与持久状态仍独立，扩容后需重建引用旧缓冲区的图。RTX PRO 6000 作者测试 DFlash Qwen3-4B 计算缓冲区从 599+137 MiB 降至 599 MiB；MTP Qwen4 从 651+644 MiB 降至 645 MiB，贪心输出一致、MTP 解码速度不变。非总显存占用，未覆盖全部硬件。与此前 DStreamer 共享 KV 不同，这里共享的是临时工作区。新颖性中，真机验证价值高；重点检查扩容、同步和多会话生命周期。</p>
+<h2>浏览器 × AI</h2>
+<p>结合 AmphionLive，建议将实时语音交互与后台 Browser Agent 作为独立执行组件：前端持续接收用户输入，后台返回任务进度和实际状态；用户纠正时明确区分取消请求、取消确认及已产生的外部副作用。WebRTC/AudioWorklet 可作为传输和音频处理候选，不代表论文已经实现端侧浏览器版本。对端云部署分别测音频帧延迟、打断成功率、后台取消延迟和工具权限。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>QScientist：量化格式与 GPU Kernel 联合搜索</h3>
+<p>12/08 提交、12/09 公告的<a href="https://arxiv.org/html/2612.12957v1">论文</a>使用 Claude Code 自主探索量化格式、算子与硬件实现，使用局部计算单元的质量误差和真实运行速度代理减少整模型评估次数；多个 worker 共享搜索结果，保留不同质量约束下的 Pareto 前沿。作者在 RTX PRO 6000 / Qwen3.8-27B 上报告约四小时搜索相对 BF16 达到 2.21×（准确率损失 0.7 个百分点）至 3.15×，其中部分方案比匹配的量化基线快 1.26×。API 成本 $42–59，约 22–24 次候选尝试，不含 GPU 费用。60 小时 H200 搜索 API 成本 $583。局部代理可能漏掉跨层误差；实验主要针对小 batch，不证明手机收益。</p>
+<p>Observe：真实 profiling；Diagnose：算子与硬件瓶颈；Improve：量化/Kernel 联合改动；Verify：局部代理加全模型 vLLM 评估；Learn：共享候选历史及跨质量预算复用。已有研究级部分闭环，但不等于生产浏览器自主进化。可迁移搜索结构到 Chromium/WebKit/Firefox 测试环境，仍缺多平台回归和部署验证；对 RRSI 更直接的启发是廉价代理筛选后独立验收、共享候选前沿，而非马上进行具体性能优化。新颖性中高，研究价值高。</p>
+<h3>HarnessNet：将 Harness 改为可学习的反馈控制器</h3>
+<p><a href="https://arxiv.org/html/2612.12582v1">12/08 提交的论文</a>冻结执行模型 DeepSeek-V4-Flash，以基于 Qwen3.5-4B 的 LoRA 控制器输出请求模型、执行已有命令、读取结果、结束等动作，并精确引用历史内容。AppWorld 第一轮模仿控制器与 Meta-Harness 均 49/57（86.0%）；另一配对轮次中，模仿控制器 47/57（82.5%），两次 GRPO 更新后 52/57（91.2%），新增七题、损失两题。训练使用与开发集任务族不同的 12 题、每题四次轨迹。不能混合不同轮次，开发集并非最终独立隐藏测试。Observe 轨迹、Diagnose 控制失败、Improve 控制器参数、Verify 开发集、Learn 训练更新均有研究证据，尚无跨模型或真实浏览器验证。新颖性中高；当前 RRSI 不训练模型权重的情况下，可只借鉴动作空间、精确引用历史和同任务配对验证，不能直接照搬训练方案。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.13684v1">AmphionLive</a> 架构与 Harness、<a href="https://github.com/ROCm/FastFlowLM/tree/main/flm-dev-kit">FastFlowLM 开发套件</a>、<a href="https://arxiv.org/html/2612.12957v1">QScientist</a> 第 3–5 节、<a href="https://arxiv.org/html/2612.12582v1">HarnessNet</a> 第 4–5 节及 <a href="https://arxiv.org/html/2612.12635v1">量化停止延迟</a>第 3–5 节。</p>
+<p>本期先开放关键词发现，再查厂商/标准、arXiv 当日列表及 GitHub Trending，最后检查已知仓库 PR；读取 source 索引去重。Hacker News 当日归档无法访问；Chromium Intent、TC39、WebKit/Mozilla 工程变更及网络媒体专题未穷尽，GitHub 新仓库覆盖有限。没有独立代码、Demo 或真机性能复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>优化 Agent 应以完整任务的实际结果为目标，而不是只优化内部单项指标。</strong> 语音回复快不等于可自然打断，单 Token 更快不等于任务更快，局部代理更好不等于最终验收更好。优先研究 AmphionLive 的异步交互和 FastFlowLM 的可审计硬件实现；RRSI 优先研究 QScientist 的分层评估与 HarnessNet 的动作表示。</p>
