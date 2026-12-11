@@ -1,0 +1,37 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-11
+date: 2026-12-11 09:48:46
+---
+
+<p><strong>观察窗口：</strong>12 月 10 日 09:48—11 日 09:48（北京时间），重要遗漏回溯七日。今日重点是浏览器内置 AI 的跨模型评估机制与循环模型混合深度推理。另跟踪 Opera WebMCP 产品落地及自主研究的搜索理论。论文、厂商和 PR 数据均未独立实测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Built-in AI Evals：为浏览器内置模型建立行为评估，而不仅是 API 一致性测试</h3>
+<p>12/10 WebML CG 发起 Call for Consensus，拟孵化 Apache-2.0 的 <a href="https://github.com/webmachinelearning/built-in-ai-evals">Built-in AI Evals</a>。这不是新模型，也不是 WPT 的替代品。传统 WPT 检查 API 是否满足规范；生成式模型则还需要评估输出质量、重复行为及跨模型语义一致性。<a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/VPTW2uuRKx4">Chromium 讨论</a>显示，原始 samplingMode Intent 于 11/09 提出，12/10 的新增进展是公开评估项目与初始实现；共识征询预计 12/17 结束。</p>
+<table><thead><tr><th>评估层</th><th>机制</th></tr></thead><tbody><tr><td>浏览器执行</td><td>同案例、不同 samplingMode、重复运行，导出本地 JSON</td></tr><tr><td>确定性检查</td><td>结构及规则检查、循环检测</td></tr><tr><td>输出多样性</td><td>Intl.Segmenter、Distinct-2、Jaccard</td></tr><tr><td>语义质量</td><td>可选外部 Judge，离线导入导出与盲 A/B</td></tr></tbody></table>
+<p><a href="https://github.com/webmachinelearning/built-in-ai-evals/pull/1">开放 PR #1</a>包含 21 个初始案例、5 种语言、6 项单元测试（作者报告通过），并报告已在 Chrome Canary 的 Gemini Nano v3/Gemma 4 与 Edge Canary 的 Aion Instruct 上检查初始案例。完整跨模型基线报告尚未发布，不证明不同浏览器输出等价；不支持的 samplingMode 会回退 balanced，比较时必须显式区分。新颖性高（标准化评估方向），研究与实测价值非常高。建议对同任务的结构正确性、语义质量、输出稳定性及拒绝行为分别测试。</p>
+<h3>2. MixLoop：一份循环模型同时支持多种推理深度</h3>
+<p><a href="https://arxiv.org/html/2612.15467v1">12/09 提交、12/10 公告的论文</a>将循环模型的低深度质量补偿与 Runtime 调度联合设计。传统循环 Transformer 多次执行共享层；不同请求要求不同循环次数时，若按整 Token 同步批处理，浅层请求也可能等待深层请求。MixLoop 对不同深度独立训练 LoRA Adapter，在循环粒度调度共享计算栈，并从公共物理 KV 池按实际深度分配缓存。与此前 LoopSeer 优化候选验证不同，此处优化的是混合计算深度的模型及服务系统。</p>
+<table><thead><tr><th>HRM-Text-1B 平均分（6 项）</th><th>冻结模型</th><th>深度专用 LoRA</th></tr></thead><tbody><tr><td>深度 1</td><td>21.23%</td><td>31.80%</td></tr><tr><td>深度 2</td><td>30.98%</td><td>58.66%</td></tr><tr><td>深度 3</td><td>64.82%</td><td>68.76%</td></tr><tr><td>深度 4</td><td>70.99%</td><td>72.18%</td></tr></tbody></table>
+<p>作者报告 L4、偏斜深度分布、并发上限 256 的离线工作负载吞吐比未启用两项系统优化的基线提高 75.4%；H100 为 35.7%。单请求深度 2 相对未适配深度 4 解码延迟下降 45%，保留 GSM8K/MATH500 分数的 82%/88%。并不保证质量不变。新颖性中高，值得深入研究；端侧尚未实测，Adapter 需要训练，不能直接用于任意模型。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/11 首次纳入近期雷达</th><th>差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://github.com/webmachinelearning/built-in-ai-evals">Built-in AI Evals</a></td><td>12/10 孵化征询及开放 PR；跨浏览器行为评估</td><td>12/17 共识、跨模型结果、独立复测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.15467">MixLoop</a></td><td>12/09 论文；深度专用适配与循环调度</td><td>代码、端侧能耗和单会话</td></tr><tr><td><a href="https://gettab.dev/">Tab.</a></td><td>12/10 构建；Rust 独立引擎 pre-alpha；原始首发日期未核实</td><td>源码可审计性、安全审计、外部 WPT 复跑</td></tr></tbody></table>
+<p>Tab. 自称自研引擎，并复用 wasmi、html5ever 等组件；公开 12/02 构建的 WPT testharness 97.94%（2,205,939/2,252,307 outcome rows），不是独立实测，不能据自定义测试口径认定超越 Chrome。项目明确尚无安全审计、不适合重要登录。本期仅作为观察候选，不把构建日期视为首次发布。Hacker News 和 GitHub Trending 已检查，不以新仓库数量凑数。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://blogs.windows.com/msedgedev/2026/12/10/making-the-web-a-better-place-to-discover-and-install-apps/">Edge 12/10 官方公告</a>：Web Install API 支持网页安装自身或其他来源的 Web App，提供声明式 &lt;install&gt; 和 navigator.install() 两种入口。浏览器掌握安装交互，后者涉及用户权限；不允许静默安装。11/19 归档已跟踪该方向，今天是落地进展而非首次提出。工程价值高，关注跨源清单校验、授权及跨引擎差异。</p>
+<p><a href="https://webkit.org/blog/18658/release-notes-for-safari-technology-preview-258/">Safari Technology Preview 258</a>（12/10）支持 CSS URL integrity() 修饰符及 @import 请求修饰符，值得检查样式资源完整性校验与失败回退；预览版非稳定跨浏览器支持。<a href="https://brave.com/latest/">Brave 1.101.63</a>（12/09）修复 Leo 分享会话可能包含尚未发送的附加标签页内容的安全问题。该案例提示会话分享应隔离已授权发送的上下文，不是新架构或 RSI 证据。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/32585">llama.cpp Vulkan #32585</a>（11/19 提出、12/10 合并）：滑动窗口注意力中将有效 KV 块轮转分给 split-K 工作组，降低空转。最终 12/07 Strix Halo 测试中，窗口 512、KV 2560、4 query 的算子耗时 36.40→15.79 微秒；此前版本导致部分完整注意力回退，经另一贡献者 Linux/RDNA4 反馈后改为轮转并限制 RDNA3 路径。作者报告、非本期独立复测；不是全模型 56.6% 加速。新颖性中，实测价值高。</p>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/34298">WebGPU #34298</a>（12/10 开放 PR）：原生 Dawn 后端尝试枚举兼容 GPU 并映射至独立 ggml 设备；Emscripten/WASI 不在该枚举范围内。作者报告构建成功但 macOS 14 与预编译 Dawn 不兼容，运行验证尚缺。不是网页新增多 GPU API，也未证明跨 GPU 自动加速。跟踪多设备选择、内存归属及硬件验证。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://blogs.opera.com/news/2026/12/opera-is-the-first-browser-company-to-let-its-built-in-ai-work-with-websites-ai-tools-through-webmcp/">Opera 12/10 官方公告</a>称 Opera One、GX、Air、Neon 的内置 AI 可直接调用网页通过 WebMCP 暴露的工具，支持本地模型及云端模型；工具可逐个或按站点关闭，有副作用的操作默认逐次征询权限。新意是已有草案进入内置 AI 的实际交互和权限管理，而非发明新协议。厂商的行业第一宣称未独立确认。建议在同一任务比较 DOM 操作与 WebMCP 调用的成功率、动作数、授权及执行后状态；本期未实际运行 <a href="https://next.opera.com">演示</a>。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>自主研究的科学：持续进化何时比独立搜索更有价值？</h3>
+<p><a href="https://arxiv.org/html/2612.15488v1">On the science of autonomous research and discovery I</a>（12/09 提交、12/10 公告）提出 MARS 评估框架，将持续学习、策略多样性、并行收益分开测量。作者用 NK 组合优化模型及真实代码任务研究 Metropolis 式 Harness：先独立采样建立基线，再在允许探索的候选搜索中依据可计算奖励迭代。主要发现：持续学习相对独立采样的优势依赖预算，中间阶段可能最大；并行 Agent 在固定总计算量时不一定更优，却能减少墙钟时间；过强的经验共享可能导致策略多样性下降。真实任务的收益并不一致，网络剪枝实验与蛋白设计实验表现差异明显。不能把合成模型规律当成通用定律。</p>
+<p>闭环：Observe（候选和可计算奖励）、Diagnose（策略相似性与搜索停滞测量）、Improve（Agent 修改候选代码）、Verify（算法评分及部分隐藏测试）、Learn（保留搜索历史）均有研究机制；未证明 Harness 本身递归修改，也未实现浏览器线上回流。对当前 RRSI 的建议：冻结执行模型，比较同预算的独立采样、定向提示独立采样、连续 Harness 进化、并行独立搜索；记录预算—分数曲线、策略族覆盖和独立确认集表现。迁移 Chromium/WebKit/Firefox 需可重置环境、稳定验证及跨平台复测。新颖性高，研究价值非常高。</p>
+<p>另有 #32585 的部分工程闭环：贡献者披露 AI 辅助实现、测试、测量和审查；同行复现回退后修改策略与硬件适用范围并合并，覆盖 Observe、Diagnose、Improve、Verify；未证明自动 Learn 或持续自治。</p>
+<h2>开源与论文</h2>
+<p>推荐优先阅读 <a href="https://github.com/webmachinelearning/built-in-ai-evals/pull/1">Built-in AI Evals PR #1</a>、<a href="https://arxiv.org/html/2612.15488v1">MARS 论文第 1.3、3、4 节</a>、<a href="https://arxiv.org/html/2612.15467v1">MixLoop 第 3、5 节</a>、<a href="https://github.com/ggml-org/llama.cpp/pull/32585">Vulkan PR 评审过程</a>。</p>
+<p>本期按开放发现、官方发布、社区及论文、已知仓库深挖检索；读取 source 分支历史索引去重。Hacker News 当日归档和 GitHub Trending 可读；arXiv pastweek 查询失败，recent 列表可读但仅检查部分条目。WHATWG、TC39、网络媒体与端云协同专题及新仓库未穷尽；无独立真机、代码或 Demo 测试。</p>
+<h2>今天的一个判断</h2>
+<p><strong>AI 系统的行为一致性，需要独立于模型和 Harness 的评估协议。</strong> Built-in AI Evals 把浏览器模型差异纳入公共评估；MixLoop 说明同一模型在不同计算预算下能力有差异；MARS 说明进化策略本身必须与同预算独立搜索比较。先建立足够强的基线和可重复的验证，再判断新机制是否值得部署。</p>
