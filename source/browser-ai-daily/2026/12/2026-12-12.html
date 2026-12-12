@@ -1,0 +1,42 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-12
+date: 2026-12-12 09:39:00
+---
+
+<p><strong>观察窗口：</strong>12 月 11 日 09:39—12 日 09:39（北京时间），重要遗漏回溯七日。本期重点：WebMCP 性能观测盲区（12/05 补推）、LoopExit 循环模型 Prefill 提前退出。另跟踪 Infire 开源与 ErrorBook-RSI 双账本回归治理。未独立执行任何模型或浏览器基准。</p>
+<h2>今天最值得看</h2>
+<h3>1. WebMCP：Agent 调用网页工具，可能阻塞用户交互却没有自己的 Event Timing 记录</h3>
+<p><a href="https://calendar.perfplanet.com/2026/event-timing-208-ms-click-webmcp/">12/05 Web Performance Calendar 原始实验</a>，12/09 有第三方报道，七日补推。作者在启用实验开关的 Chrome 158.0.8127.91 中分别调用同步工具、异步工具和声明式表单工具；60 次调用的 PerformanceObserver 未收到 event 条目。另一个实验中，20 ms 的点击处理函数排在工具工作之后，INP 达到 248 ms。并非工具永远不会影响 INP，而是工具本身缺少类似用户交互的独立归因。</p>
+<table><thead><tr><th>观测</th><th>作者实测</th></tr></thead><tbody><tr><td>60 次工具调用</td><td>0 个 Event Timing 条目</td></tr><tr><td>同步工具</td><td>LoAF 中位数 200.2 ms</td></tr><tr><td>异步工具</td><td>activation 约 0.1 ms，实际结束约 202.2 ms</td></tr><tr><td>工具阻塞后的点击</td><td>INP 248 ms，点击处理函数 20 ms</td></tr></tbody></table>
+<p>跨任务异步执行还可能失去 LoAF 对初始工具的归因。建议跟踪 invocation ID、异步因果关系、实际完成时间和真人 INP，分别统计。不要把 agentInvoked 直接作为通用用户身份标记，需考虑隐私。新颖性中高（新交互机制的观测缺口），实测优先级非常高。作者的实验脚本与原始证据：<a href="https://github.com/adityareddy-dev/agent-interaction-timing">agent-interaction-timing</a>、<a href="https://github.com/WICG/agent-interaction-measurement/issues/2">WICG Issue #2</a>。<a href="https://browserbased.dev/news/2026/12/09/webmcp-tool-calls-event-timing-chrome/">第三方报道</a>基于同一实验，并非独立复测；没有已修复或已标准化的证据。</p>
+<h3>2. LoopExit：长 Prompt 不必全部跑完循环模型的每一轮</h3>
+<p><a href="https://arxiv.org/abs/2612.17080">12/10 UTC 提交、12/11 公告</a>。循环 Transformer 复用同一组层，却可能在每次循环保留 KV 并重复处理全部 Prompt。LoopExit 在 Prefill 中途截断大部分历史 Token 的计算，仅最后 w 个 Token 继续经过余下循环，通过中点共享 KV 与局部窗口访问历史；Coda 仅处理最后位置且不额外保存 KV。Decode 仍执行完整循环深度。与昨日 MixLoop 对不同请求调整循环深度不同，LoopExit 在同一次请求内区分历史 Prompt 与 Decode 的计算需求。</p>
+<p>作者报告 144M–770M 八轮稠密模型的解码困惑度下降 1.1%–1.4%；128K 上下文 GPU 实验 TTFT 加速 1.92–1.98 倍，Decode 近似持平。已有检查点改造仍需额外训练，作者报告额外 Token 预算约 2%–10%。这些数字来自论文摘要，未审计全文实验细节，不是手机实测或所有任务无损保证。技术新颖性高，值得研究；跟踪开放实现、短输入收益、多轮会话、NPU/GPU 实际峰值内存。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/12 首次纳入本期雷达</th><th>差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody>
+<tr><td><a href="https://arxiv.org/abs/2612.17080">LoopExit</a></td><td>12/10 论文；历史 Prompt 提前退出及共享缓存</td><td>代码、权重、端侧 TTFT</td></tr>
+<tr><td><a href="https://github.com/adityareddy-dev/agent-interaction-timing">Agent Interaction Timing</a></td><td>12/05 实验文章；WebMCP 性能归因的可复现测试</td><td>WICG 讨论、异步归因、跨浏览器</td></tr>
+<tr><td><a href="https://github.com/cloudflareresearch/infire">Infire</a></td><td>12/11 开源；既有 Rust/CUDA 推理引擎的研究实现</td><td>KV 转移协议、复现构建</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.16674">ErrorBook-RSI</a></td><td>12/10 论文；同时保留收益与回归证据</td><td>同预算复现、独立保留集</td></tr>
+</tbody></table>
+<p>未以新仓库创建时间认定新技术。Hacker News 当日归档、GitHub Trending 已查看，普通工具集成与 Canary 更新未升为重点。首次纳入日期以本期及已读归档索引为准，不代表仓库首发。</p>
+<h2>浏览器技术</h2>
+<p>W3C 12/11 更新 <a href="https://www.w3.org/TR/2026/WD-webdriver-bidi-20261211/">WebDriver BiDi</a> 工作草案、WebAssembly JavaScript Interface 与 Web API 候选草案，以及 <a href="https://www.w3.org/TR/2026/WD-requestidlecallback-20261211/">requestIdleCallback</a> 工作草案（<a href="https://www.w3.org/TR/">标准列表</a>）。未完成逐项差分，不认定为新 API 首发。WHATWG HTML 最新列表有编辑性修改及 12/10 提出的 <a href="https://github.com/whatwg/html/pull/13414">editabilitychanged</a> 事件候选，尚无正式跨引擎落地证据。WebKit、Mozilla、Edge、Opera、Brave 的本轮检索未找到足够重要且未报道的当日首发。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/34385">llama.cpp WASM PR #34385</a>（12/11，开放）：非 relaxed SIMD 路径将原先的扩展后点积改为扩展乘法与成对扩展累加。属于现有算子的实现优化，不是新 WASM 指令。未见 PR 定量性能数据，建议对不支持 relaxed SIMD 的浏览器执行同模型、同精度、同线程对照，检查数值一致性；不提升为头条。</p>
+<p><a href="https://blog.cloudflare.com/open-sourcing-infire/">Cloudflare 12/11 开源 Infire</a>（<a href="https://github.com/cloudflareresearch/infire">源码</a>，README 已读）：Rust/CUDA 推理引擎以 Mooncake RDMA 在 Prefill 与 Decode 服务之间传送 FP8 KV 页。接收方提前提供目标页地址；传输前检查请求 Token 数量、顺序摘要与缓存布局。厂商在 Kimi K2.7 Code、每节点 8×H200 的高并发测试中，相对 SGLang 0.5.18 报告最高 Prefill +44%、Decode +14%。分离式推理并非新发明，也不是端侧引擎；Cloudflare 明确称其为参考实现，暂不计划用它部署新模型。跨网络没有应用层认证，需隔离。对端云协同的启发是可先研究状态格式、所有权、传输成本与一致性，不能直接移植云端性能结论。新颖性中，架构参考价值高。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://developer.chrome.com/blog/chrome-devtools-agentic-era-2026?hl=en">Chrome DevTools 12/11 年度技术总结</a>：MCP 与 CLI 共用后台 daemon/CDP，前者用于未知问题探索，后者适于将已验证步骤固化为可重放脚本；Agent context comments 使用轻量 ID 引用 DOM、网络请求或 Trace，AI assistance 可把诊断及临时修改交给 Coding Agent。属于既有能力的体系总结而非新的 MCP 首发。建议以运行时证据、复现脚本、修改和验收结果组成同一条工程记录；工具调用和重放本身不证明持续自主进化。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>ErrorBook-RSI：新能力增加与旧能力退化必须分别统计</h3>
+<p><a href="https://arxiv.org/html/2612.16674v1">12/10 UTC 提交、12/11 公告的研究</a>对 HyperAgents (DGM-H) 采用同起点审计：进化后的改进器在未见补丁重放中提升新增正确项比例，但仍发生较大回归。作者用双账本区分 Gain（旧错新对）和 Loss（旧对新错），净收益为 G−L，并用同版本重复运行的自噪声估计校准门禁。EB-Task 把新增收益作为保留约束、回归案例作为定向修复目标；EB-Meta 进一步修改改进器程序，在固定预算下验证跨父代迁移。</p>
+<table><thead><tr><th>作者实验</th><th>原方法</th><th>ErrorBook</th></tr></thead><tbody><tr><td>IMO-Reserve 10 对运行，准确率</td><td>60.3%</td><td>63.9%</td></tr><tr><td>同实验 Loss</td><td>14.0%</td><td>11.4%</td></tr><tr><td>PR-Blind 10 对运行，准确率</td><td>75.3%</td><td>77.0%（差异未显著）</td></tr><tr><td>同实验 Loss</td><td>12.3%</td><td>8.3%</td></tr></tbody></table>
+<p>Meta 层四个未见 Peer Review 父代的平均净变化仍为 −0.8 pp（原改进器 −1.3 pp，Greedy −0.3 pp）；超噪声回归下降近 90% 不等同于准确率净增长。40 个候选的预注册配对实验中，仅统计诊断的 EB-Stats 准确率 71.0%，完整案例 EB-Full 为 68.7%，说明更多案例并不必然更好。闭环覆盖 Observe（配对结果）、Diagnose（收益/回归）、Improve（局部修复及改进器修改）、Verify（独立保留集）、Learn（Meta 改进器更新），尚无浏览器线上闭环或大规模迁移证据。RRSI 可在冻结模型条件下记录每个候选的 G/L、重复噪声及独立确认集，比较直接淘汰与一次局部修复；迁移至 Chromium/WebKit/Firefox 需确定性环境、回归套件和独立验收。技术新颖性中高，研究价值非常高。</p>
+<h3>When the Gain Is in the Ruler：评分口径可能比候选改进更能改变结果</h3>
+<p><a href="https://arxiv.org/abs/2612.16742">12/10 提交、12/11 公告</a>。工业 Agent 评估分析显示，213 道工具调用任务调整严格度后，基线命中从 127 变成 168，而训练方法间差异仅 0–4 题。修改裁决规则使 760 个配对投票中的 46.8% 翻转。与 HSA 的执行环境扰动不同，此研究固定输出检查测量器敏感性。建议将 rubric 版本、解析失败、Judge 分歧及独立业务状态纳入实验记录；不因改变验收口径而将收益归因于 Harness。主要覆盖 Observe、Diagnose、Verify，未证明自主 Improve/Learn。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://calendar.perfplanet.com/2026/event-timing-208-ms-click-webmcp/">WebMCP 实验</a>、<a href="https://arxiv.org/html/2612.16674v1">ErrorBook-RSI 第 3–5 节</a>、<a href="https://arxiv.org/abs/2612.17080">LoopExit</a>、<a href="https://arxiv.org/html/2612.16742v1">评分口径敏感性</a>、<a href="https://blog.cloudflare.com/open-sourcing-infire/">Infire</a>。</p>
+<p>四轮检索：开放关键词发现；厂商与标准检索；arXiv cs.CL/cs.LG recent、HN 和 Trending；已知仓库 PR 深挖。已读 source 分支历史索引去重。TC39 官方列表访问失败，浏览器 Intent、网络媒体、标准差分、新仓库与芯片厂商覆盖有限；论文只审阅所需段落或摘要。无独立运行、构建或真机复测，不宣称穷尽全部新技术。</p>
+<h2>今天的一个判断</h2>
+<p><strong>观测到的改善不是改善本身。</strong> WebMCP 的工具耗时可能逃离现有归因；ErrorBook-RSI 的净收益可能掩盖旧能力退化；评分规则变化可能制造表面提升。建议建立稳定的测量协议，保留收益和回归两类证据，并将搜索、修复与独立验收分开。端侧推理则优先验证 LoopExit 在长网页、多轮会话中的实际 TTFT 与正确性，而非仅凭 GPU 数据决定架构。</p>
