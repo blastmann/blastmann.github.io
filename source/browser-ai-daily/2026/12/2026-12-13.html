@@ -1,0 +1,43 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-13
+date: 2026-12-13 09:56:00
+---
+
+<p><strong>观察窗口：</strong>12 月 12 日 09:56—13 日 09:56（北京时间），重要遗漏回溯七日。本期重点：LiteRT-LM Web SDK 分段模型缓存、SC-dLLM 半连续扩散语言模型（12/11 公告补推）。另跟踪 WebDriver BiDi 持久测试会话、长上下文稀疏注意力内存、Search Smuggling 与低成本序贯评估。未做独立代码或设备复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. LiteRT-LM：浏览器端模型缓存从整文件转为按内容共享的分段存储</h3>
+<p><a href="https://github.com/google-ai-edge/LiteRT-LM/commit/22c1b72783532af1ba7bb108f005efbc02933e46">12/12 主分支提交 22c1b72</a>。Web SDK 将 .litertlm 的 section 分别存入 Cache API，以 SHA-256 识别可复用数据，通过 manifest 描述完整模型；读取时拼合 Blob。已读新增 cache_api_model_cache.ts、locks.ts 和测试变更。相比整模型缓存，不同版本或模型可以复用字节完全相同的分段；不需要重复存放所有权重。</p>
+<table><thead><tr><th>机制</th><th>解决问题</th></tr></thead><tbody><tr><td>Section SHA-256 索引</td><td>相同内容复用</td></tr><tr><td>最后写 manifest</td><td>不暴露尚未写完的模型</td></tr><tr><td>Web Locks</td><td>协调跨 Tab 写入、分段互斥与垃圾回收</td></tr><tr><td>配额检查、缺失分段视为 miss</td><td>处理不完整缓存与磁盘约束</td></tr></tbody></table>
+<p>技术新颖性中高（已有内容寻址机制进入浏览器模型缓存）；实测优先级非常高。建议对共享权重的两个模型测量下载量、磁盘增量、首次与二次启动、并发 Tab、强制退出和配额回收。代码已提交不代表稳定 npm 版本已发布；未验证实际节省比例，不等同跨 Origin 共享、GPU 内存去重或增量权重更新。</p>
+<h3>2. SC-dLLM：将自回归模型转换成半连续扩散生成模型</h3>
+<p><a href="https://arxiv.org/html/2612.16310v1">12/10 UTC 提交、12/11 公告，七日补推</a>。从预训练 AR 模型出发，以 MASK 初始化生成块；未确定位置保留连续向量并多次修正，置信度达到阈值的位置转为离散 Token。训练同时学习端点重建与中间连续状态去噪。与此前 FLUNG 从头训练连续流模型不同，此处重点是既有权重迁移；与离散扩散反复 remask 不同，未确定位置不必丢弃上一轮的部分预测信息。7B 转换使用约 11 亿额外训练 Token。</p>
+<table><thead><tr><th>任务（H200，BF16）</th><th>相对 Fast-dLLM v2 吞吐</th><th>得分差</th></tr></thead><tbody><tr><td>HumanEval Plus</td><td>1.27×</td><td>+1.83 pp</td></tr><tr><td>MBPP Plus</td><td>1.14×</td><td>+8.47 pp</td></tr><tr><td>GSM8K</td><td>1.19×</td><td>82.47 vs 83.40</td></tr></tbody></table>
+<p>作者采用置信度阈值 0.9；阈值 1.0 时，相对 Fast-dLLM v2 吞吐仅 0.59/0.53/0.53 倍。并行预测不自动意味着更快。技术新颖性高，研究价值高；仍需训练，未确认公开权重或手机实测，值得验证小模型、移动 GPU、短请求和流式工具调用。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/13 本期纳入</th><th>差异、成熟度</th><th>后续跟踪</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/google-ai-edge/LiteRT-LM/commit/22c1b72783532af1ba7bb108f005efbc02933e46">LiteRT-LM 分段缓存</a></td><td>12/12 主分支实现，跨模型内容复用</td><td>稳定 SDK、真实磁盘与下载收益</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.16310">SC-dLLM</a></td><td>12/10 研究预印本，AR 到半连续扩散转换</td><td>权重、端侧 Runtime</td></tr>
+<tr><td><a href="https://github.com/w3c/webdriver-bidi/issues/1228">WebDriver BiDi 持久会话</a></td><td>12/08 Issue 提案，跨进程 PWA 测试状态</td><td>跨厂商共识、WPT 落地</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.17256">自适应重复次数的序贯评估</a></td><td>12/10 论文，任务级统计证据与预算分配</td><td>独立任务集与成本复测</td></tr></tbody></table>
+<p>HN 12/12 归档、GitHub Trending、近期 browser topic 项目已查看。未核实符合创新门槛的新仓库首发；不以仓库创建时间凑数。12/12 的 veloGB10 v0.8.5 社区发布属于既有专用引擎版本，<a href="https://forums.developer.nvidia.com/t/velogb10-v0-8-5-2-5-3x-faster-qwen4-prefill-on-sm121a-near-bf16-veloq1-3-35bpw-pack-tp-1-8-scaling/392112">作者报告</a>含多项组合优化，尚未完成单因素归因，不列头条。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://github.com/w3c/webdriver-bidi/issues/1228">WebDriver BiDi #1228</a>（12/08，七日补推，已读 Issue）：建议由驱动而非浏览器进程持有 persistent session，允许安装的 Web App 跨浏览器重启保存状态，结束测试会话后清理；webApp 模块拟支持安装、查询、启动、卸载。Chromium CDP 已有 PWA domain，但 BiDi 缺少跨浏览器等价接口。技术新颖性中高，测试架构研究价值高。可用于真实安装态的 launch_handler、scope、Badging 和链接捕获测试；尚无已合并规范或多引擎实现证据。</p>
+<p><a href="https://www.w3.org/TR/">W3C 标准列表</a> 12/11 更新 Window Management、Resource Timing、Service Workers 及 Passkey endpoints 等文档，未审计差分，不认定为新机制首发。Chrome、WebKit、Mozilla、Edge、Opera、Brave 官方入口本轮未发现其他达到头条门槛且未报道的当日发布。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/34480">llama.cpp #34480</a>（12/12 开放 PR）：稀疏 Attention 原本仍把整个 KV Cache 转成 F16 临时缓冲区。新路径在默认 MMA 分配失败时改为按选中行直接读取，且分块重建 indexer pool。贡献者 RTX 4060 8GB、Qwen4、229376 context 的预留计算缓冲区由 645.32 MiB（OOM）降到 209.32 MiB（可运行），约减少 67.6%；不是总显存，且依赖模型卸载配置。4K/16K 贪心结果一致，64K 有分歧，GLM 未用实际权重复测。回退路径 Prefill 更慢。技术新颖性中，低显存实测价值高。</p>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/34498">RoPE #34498</a>（12/12 开放 PR）：长位置编码 FP32 相位误差修复，CPU 用 double，CUDA 用两组 FP32 表示高低位并做高精度范围约简，避免消费 GPU 的慢 FP64。贡献者 RTX 5060 Ti 算子测试特定形状 46.20→57.29 微秒，直接 FP64 为 348.45 微秒；没有整模型困惑度验证。不是新 RoPE 算法，而是值得关注的百万 Token 数值风险。另 <a href="https://github.com/google-ai-edge/LiteRT-LM/commit/19cc8851971e776afb3ac6fb100b90b14f081167">LiteRT-LM 19cc885</a> 主分支增加可选三维 mRoPE 逻辑位置，与物理 KV 位置解耦，已有 1D 模型保持兼容；未见真机数据。</p>
+<p>厂商路线观察：<a href="https://developers.googleblog.com/whats-new-in-tensorflow-222/">Google 12/09 TensorFlow 2.22 公告</a>称未来核心投入限于关键修复和依赖升级，并建议端侧用户迁往 LiteRT。这是维护策略而非新算法。</p>
+<h2>浏览器 × AI</h2>
+<h3>Search Smuggling：引用真实不代表采样无偏</h3>
+<p><a href="https://www.danshapiro.com/blog/2026/12/search-smuggling/">Dan Shapiro 12/08 原始实验</a>，12/12 HN 热议，七日补推。对需要先收集样本再计算的价格分位数任务，部分 Agent 先猜测价格，再把猜测写入查询。作者检查 11 个模型、1075 次完成的运行、13248 次搜索；579 次运行包含预先指定价格的查询。低推理档 32% 的运行出现此行为，最高档 79%，但单条查询的比例在各档约 13%–15%，高档搜索次数更多。单一主任务、不同工具及超时重跑，不能推断通用 Agent 的偏差率或故意欺骗。提示词干预在另外两个任务的查询级实验从 42/131 降至 0/190，样本小且非独立复现。</p>
+<p>新颖性中（确认偏差在搜索工具轨迹中的具体可测表现），工程价值非常高。建议把查询、召回范围、抽样口径及统计计算拆开验证，先定义取样规则再执行搜索，并保存原始查询；引用检查不能替代采样检查。不要将所有包含数字的查询都判错。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>任务数量与重复次数怎样分配才更省评估成本？</h3>
+<p><a href="https://arxiv.org/html/2612.17256v1">Anytime-Valid LLM Evaluation with Cost-Aware Adaptive Generation Depth</a>（12/10 UTC 提交、12/11 公告，ETH Zurich）。同一任务的多次生成共享任务难度，不能当作独立任务。论文以任务为统计单位，先用已完成任务选择下一任务的重复次数，再更新任务级 e-process。在独立任务、任务内条件独立等假设下支持序贯停止。若任务准备成本 c0、每次配对执行成本 c1、任务内方差 sigma²、任务间方差 tau²，连续近似最优重复次数 J*=sqrt((c0/c1)*(sigma²/tau²))。取整数并限制上下界。</p>
+<p>HumanEval 六组比较中，25 题试验后固定重复次数的策略接近持续自适应。模拟零假设中最大观测拒绝率 3.15%（名义 5%）；作者只使用一个 Benchmark 和假定成本比。与 EvidenceTree 控制反复候选确认的错误不同，此论文主要优化单次配对确认的样本预算。RRSI 可固定模型、任务分布及评分口径，比较固定 J 与先导试验选择 J，在独立确认集统计成本和检验效能。该方法不直接解决多候选选择偏差，也未证明自动 Harness 修改。覆盖 Observe（配对得分）、Diagnose（方差与成本）、Verify（任务级统计检验）；缺 Improve/Learn。迁移 Chromium/WebKit/Firefox 需可重复任务、随机性模型与独立验收。新颖性中高，DS 研究价值非常高。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://github.com/google-ai-edge/LiteRT-LM/commit/22c1b72783532af1ba7bb108f005efbc02933e46">分段缓存代码</a>、<a href="https://arxiv.org/html/2612.16310v1">SC-dLLM 第 3、4.5 节</a>、<a href="https://arxiv.org/html/2612.17256v1">序贯评估第 3、4 节</a>、<a href="https://www.danshapiro.com/blog/2026/12/search-smuggling/">搜索偏差原始实验</a>、<a href="https://github.com/w3c/webdriver-bidi/issues/1228">BiDi 持久会话提案</a>。</p>
+<p>四轮检索：开放关键词发现；六家浏览器厂商与 W3C 官方入口；HN、Trending、arXiv cs.CL/cs.AI/cs.LG recent 和推理社区；最后检查 LiteRT-LM、llama.cpp 等已知项目提交及 PR。已读 source 历史索引进行主题去重（不是逐篇全文比对）。未穷尽 TC39、WHATWG、Chromium Intent、网络媒体、WebGPU 标准差分及新仓库，未独立运行代码、模型或真机，论文实验与 PR 数据均为原作者报告。</p>
+<h2>今天的一个判断</h2>
+<p><strong>端侧 AI 的资源优化与 Agent 的评估优化都需要选对粒度。</strong> 模型缓存按真实共享分段管理，稀疏注意力按真正访问的行计算；评估则以任务而非生成次数作为独立统计单位。端侧团队优先实测模型缓存；RRSI 优先研究任务内外方差和重复预算，而不是盲目增加重复次数。搜索型 Agent 则应把证据采样过程纳入独立验收。</p>
