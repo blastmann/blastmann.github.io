@@ -1,0 +1,40 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-14
+date: 2026-12-14 09:42:00
+---
+
+<p><strong>观察窗口：</strong>12 月 13 日 09:42—14 日 09:42（北京时间），重要遗漏回溯七日。两项重点：Adreno 850 专用矩阵单元的融合 Flash Attention / MoE GEMM，ELIAS 自适应端云推测解码（12/08 论文补推）。没有确认重大浏览器底层机制当日首发。所有性能数据均为原作者报告，未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. Adreno 850：移动 GPU 专用矩阵单元进入融合 Attention</h3>
+<p>12/13 公开的 <a href="https://github.com/ggml-org/llama.cpp/pull/34610">llama.cpp #34610</a> 仍开放、未合并。部分 Adreno 850 编译器无法编译原通用 Flash Attention，导致退回非融合计算。新实现使用 <code>cl_qcom_kernel_cooperative_matrix</code>，每 lane 处理一个 query 行，在专用计算路径中执行在线 softmax；小 batch 另有 GQA 头合并与 KV 分割策略。当前限制 DK=DV=128、FP32 Q、FP16 K/V 和 mask，不支持 sinks、ALiBi 或 softcap。依赖 #34520 和 #34609；不是全新 Flash Attention 算法，而是移动硬件协同落地。</p>
+<table><thead><tr><th>Llama-3.2-3B Q4_0</th><th>master，FA off</th><th>候选，FA on</th><th>变化</th></tr></thead><tbody><tr><td>pp512</td><td>1367 tok/s</td><td>1615 tok/s</td><td>+18.1%</td></tr><tr><td>pp2048</td><td>745 tok/s</td><td>1388 tok/s</td><td>+86.2%</td></tr><tr><td>tg64</td><td>35.6 tok/s</td><td>34.8 tok/s</td><td>-2.2%</td></tr><tr><td>tg64@d2048</td><td>29.2 tok/s</td><td>30.1 tok/s</td><td>+2.8%</td></tr></tbody></table>
+<p>作者三轮交错测试中位数；组合分支对 master 的收益并非单个 PR 独立贡献。相对前置 #34609，作者报告 pp2048 +51%。902/902 指定 head size 算子测试通过，Wikitext-2 2048 context 的 PPL 为 8.8750 vs 8.8787；不是任意输入严格等价的证明。fast-relaxed-math 与 mask 数值处理值得审计。</p>
+<p>同日 <a href="https://github.com/ggml-org/llama.cpp/pull/34616">#34616</a>（开放）让量化 MoE 权重在寄存器内反量化后构造矩阵操作数，避免 K 循环共享内存与 barrier，同时连续打包激活。Adreno 850 固定 1.5GHz，Granite-3.0-3B-A800M Q4_K_M 的 pp512 中位数 1214→1743 tok/s（+43.6%）；Q4_0 1419→2006（+41.3%）。贡献者称算子结果位一致，Decode 未使用该路径，不受益。两项 PR 的收益不能直接相加。</p>
+<p>新颖性中高（硬件特化计算及数据布局），实测优先级非常高。建议固定设备频率与温度、模型和 context，分别验证 Prefill、Decode、能耗、内存与长上下文准确性。跟踪 #34612 的其他 head size 扩展及独立复测。</p>
+<h3>2. ELIAS：端云协同不应只追求 Draft 接受率</h3>
+<p><a href="https://arxiv.org/html/2612.13901v1">ELIAS 论文</a>（12/08 UTC 提交，七日补推，作者注明 INFOCOM 2027 接收）。本地小模型生成候选 Token，云端目标模型批量验收。不同于固定 Draft 或只最大化接受率，ELIAS 先依据设备算力和查询特征选择 Draft 模型，再根据本地队列、云端队列、观察到的往返耗时与接受情况动态选择候选长度 K。以队列优化方法协调各边缘节点，不要求预知请求到达分布。</p>
+<p>作者报告相对关键基线最高 1.48× 加速。模拟 10–80 Mbps 带宽、20–320ms 传播延迟，弱网下优势更明显；10 到 60 个边缘节点的规模实验中，ELIAS 约维持 100 tokens/min，EdgeShard 约由 85 降至 73。实验使用 RTX PRO 6000 GPU 的 MIG 分区与限速来模拟 RTX 5070 Ti Laptop、Jetson Orin NX，并非实际手机或 Jetson 真机；云端目标为 Qwen2.5-32B，端侧候选为 1.5B/3B/7B/14B，任务为 SQuAD。</p>
+<p>新颖性中高（端云负载与推测长度联合控制，不是推测解码首创），深入研究价值高。建议先与纯云流式、固定 K 和最大接受率策略做同网络轨迹对照，观察端到端 TTFT、TPOT、P95、能耗及云端排队。论文未证明真实移动网络、设备功耗或数据隐私收益；本地 Draft 不等于数据不离开设备。运行时动态换 Draft 仍属未来工作。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/14 本期发现</th><th>技术差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://github.com/ggml-org/llama.cpp/pull/34610">Adreno coopmat Attention</a></td><td>12/13 开放 PR，融合专用矩阵路径</td><td>合并、编译器兼容、移动端功耗</td></tr><tr><td><a href="https://arxiv.org/abs/2612.13901">ELIAS</a></td><td>12/08 论文，模拟端云负载自适应</td><td>公开实现、真机、弱网 P95</td></tr><tr><td><a href="https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md">模型确定性 Torrent 打包</a></td><td>12/13 HN 讨论；项目级规范及测试向量，非正式标准</td><td>独立工具一致性、版本签名、分发实测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.17271">局部干预重放</a></td><td>12/10 论文、12/11 公告；离线 Agent 轨迹修复</td><td>可复现环境、在线诊断、独立验收</td></tr></tbody></table>
+<p>GitHub Trending 和 HN 当日归档已检查。未确认高新颖性的新仓库首发，不按创建时间凑数。</p>
+<h2>浏览器技术</h2>
+<p>检查 Chrome、WebKit、Mozilla、Edge、Opera、Brave 官方入口及 Blink Intent、W3C/WHATWG/TC39/GPUWeb 公开列表，没有核实未报道且达到头条门槛的当日新机制。12/13 HN 再次讨论 <a href="https://blogs.windows.com/msedgedev/2026/12/10/making-the-web-a-better-place-to-discover-and-install-apps/">Edge Web Install API</a>，原公告为 12/10，12/11 已报道。<a href="https://www.w3.org/TR/wasm-core/">WASM Core 3.0</a> 12/11 候选推荐草案是标准推进，不是正式跨引擎发布；未审计 12/08→12/11 全部差分。网络媒体方面查看 <a href="https://calendar.perfplanet.com/2026/">Web Performance Calendar</a> 等入口，未发现新机制达到收录门槛。</p>
+<h2>端侧 AI</h2>
+<p>除头条 Adreno 算子及 ELIAS，跟踪 12/13 同批 <a href="https://github.com/ggml-org/llama.cpp/pull/34612">#34612</a> head size 64/256 扩展与 <a href="https://github.com/ggml-org/llama.cpp/pull/34622">#34622</a> OpenCL IQ 专家类型支持。均为开放 PR，未完成实现审计，不以普通兼容性扩展充当新算法。</p>
+<h2>浏览器 × AI</h2>
+<h3>模型分发也需要可复现的内容身份</h3>
+<p><a href="https://github.com/pirateface/pirateface_cli/blob/main/docs/PACKING_SPEC.md">Pirateface 打包规范</a> 12/13 在 <a href="https://news.ycombinator.com/front?day=2026-12-13">HN</a> 获关注，准确首发日期未核实。相同模型目录可能因文件排序、piece 大小、padding 与目录命名不同而产生不同 Torrent infohash，使 P2P 节点分裂。该项目固定文件排序、由文件总大小确定 piece size、v1/v2 混合格式及 hash 生成规则，提供参考代码与测试向量。与昨日 LiteRT-LM 本地分段缓存互补：一个解决分发身份，另一个解决缓存复用。新颖性中低（既有协议约束），工程研究价值中高；尚无独立跨工具验证或浏览器分发实测。infohash 不能证明发布者身份、模型安全或许可证合规，仍需可信 manifest 与签名。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>局部干预重放：先定位失败轮次，再验证修复</h3>
+<p><a href="https://arxiv.org/html/2612.17271v1">Intervened partial replay for multi-turn agent trajectory repair</a>（12/10 UTC，12/11 公告）。将多轮任务可靠性建模为按轮次生存分析；在离线失败轨迹的疑似错误起点插入独立干预 Agent 的局部反馈，保留之前的交互前缀，重放后半段并筛选候选。与整任务重试、全局 Reflexion 或持久 Harness 修改不同，重点是局部反事实修复及成本控制。</p>
+<table><thead><tr><th>DeepSeek-V3.2 worker</th><th>airline</th><th>retail</th></tr></thead><tbody><tr><td>无干预</td><td>48.0%</td><td>49.6%</td></tr><tr><td>完整重试</td><td>74.0%</td><td>73.9%</td></tr><tr><td>局部重试</td><td>68.0%</td><td>75.7%</td></tr><tr><td>同模型干预 Best-of-5</td><td>68.0%</td><td>82.6%</td></tr></tbody></table>
+<p>论文作者 Table 1；Best-of-5 不是在线单次修复成功率，也没有在 airline 超过完整重试。Observe：失败轨迹；Diagnose：错误起点；Improve：局部反馈；Verify：后续重放结果；Learn：未证明持久策略自动回流。可迁移 Browser Agent，但需要环境快照、真实状态检查和隔离的独立验收，不应在真实有副作用的操作上直接重放。对于 RRSI，建议把成功干预当作候选经验，在未见任务上验证迁移，而非把原轨迹最佳修复当作泛化。技术新颖性中高，研究价值高。</p>
+<h3>ATLAS：搜索空间可以扩展，验收标准不能随之改变</h3>
+<p><a href="https://arxiv.org/html/2612.17287v1">ATLAS</a>（12/10 UTC，12/11 公告，CMU 等）基于 ESPnet3，自主探索低资源语音识别训练方案，区别于 Optuna 的固定超参数空间。124 次有效实验中 77 次超出初始 recipe，生成 12 个实现文件，36/41 次失败恢复（36/36 可诊断失败）。LibriSpeech 100h 中早停加经验的 test-clean/test-other WER 为 9.4/23.7，优于仅早停 9.6/24.1，但逊于不早停的 9.1/22.8；提示暴露的验证指标可能被过度优化。覆盖 Observe/Diagnose/Improve/Verify/Learn 的研究实验循环，非浏览器生产闭环，也不证明 Harness 自身递归改写。RRSI 可借鉴动态搜索空间、失败记录和独立保留集，不必引入模型训练。新颖性中，研究价值高。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://github.com/ggml-org/llama.cpp/pull/34610">Adreno 融合 Attention</a>、<a href="https://github.com/ggml-org/llama.cpp/pull/34616">MoE 数据布局</a>、<a href="https://arxiv.org/html/2612.13901v1">ELIAS 第 III-D、IV 节</a>、<a href="https://arxiv.org/html/2612.17271v1">局部干预重放</a>、<a href="https://arxiv.org/html/2612.17287v1">ATLAS 第 V 节</a>。</p>
+<p>四轮检索已进行：开放关键词、六家厂商与标准入口、HN/Trending/arXiv、已知仓库 PR。历史聚合页去重（不是逐篇全文比较）。LiteRT-LM commits 页面访问失败，未穷尽新仓库、芯片厂商、网络媒体、标准差分；无本期独立代码构建或真机验证。</p>
+<h2>今天的一个判断</h2>
+<p><strong>局部效率指标不能替代完整任务效果。</strong> 移动 GPU Prefill 的收益可能伴随 Decode 回退；端云 Draft 的高接受率可能伴随更慢的候选生成；局部轨迹修复与动态搜索也可能在独立任务上失效。建议以真实设备、真实网络、冻结验收和明确成本预算为共同约束，选择同条件下的最简单有效方案。</p>
