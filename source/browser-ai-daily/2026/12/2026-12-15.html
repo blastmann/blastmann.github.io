@@ -1,0 +1,43 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-15
+date: 2026-12-15 09:46:00
+---
+
+<p><strong>观察窗口：</strong>12 月 14 日 09:46—15 日 09:46（北京时间）；重要遗漏回溯七日。本期头条：InferGen 从训练计算图自动推导增量推理程序，Downshift 运行中动态调整 KV 精度。Safari 27.3 稳定发布；RSI-Compass 提供递归进化对照协议，AMD MOAT 提供真实跨硬件迁移闭环。未独立复测性能。</p>
+<h2>今天最值得看</h2>
+<h3>1. InferGen：从模型训练定义自动生成推理实现</h3>
+<p><a href="https://arxiv.org/html/2612.18018v1">原始论文</a>，12/11 UTC 提交、12/14 arXiv 公告。传统推理引擎需要针对新模型手写 Prefill、Decode、缓存和状态管理逻辑。InferGen 捕获 PyTorch ATen 图，沿时间依赖识别必须保留的历史数据，把可归约的历史改写为循环状态，再推导保留范围、前缀恢复和 Copy-on-Write 隔离契约。最终生成面向 vLLM、SGLang 或 Transformers 的执行计划，也有轻量原生执行器。区别于仅优化一次 forward 的编译器，它自动推导跨 Token 的状态和增量计算。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>9 种模型生成 vLLM 计划，冷编译，不含权重加载</td><td>3.8–26.2 秒</td></tr><tr><td>6 种已有原生支持的模型，RTX 5090</td><td>几何平均吞吐约 1.00× 原生 vLLM</td></tr><tr><td>3 种缺少支持的架构，vLLM 路径 vs 全前缀重算</td><td>5.2–337.4×</td></tr><tr><td>轻量执行器 vs 全前缀重算最高</td><td>789.1×</td></tr></tbody></table>
+<p>最大倍数使用全前缀重算基线且包含批处理收益，不是相对现有成熟推理引擎的普遍加速；部分长上下文模型反而不如串行手写解码。数据依赖控制流、动态形状循环与不透明自定义 Kernel 仍可能回退，不能把论文标题理解为任意模型均可高效编译。新颖性高，深入研究价值非常高；尚未核实移动 GPU/NPU 或 WebGPU 实现、可获取完整代码。工程启发：把模型状态语义与硬件后端解耦，先以混合 SSM/Attention 模型验证自动推导的正确性、前缀复用和峰值内存。</p>
+<h3>2. Downshift：KV Cache 可以在请求运行期间降精度</h3>
+<p><a href="https://arxiv.org/html/2612.18060v1">原始论文</a>，12/14 arXiv 公告。现有服务通常启动时固定 KV 精度，显存压力到来时只能暂停、重算或卸载请求。Downshift 将 INT8 码字的可丢弃低位安排在独立页中，降为 INT4 或 K4V2 时原地释放页，避免再申请一份目标缓存；Attention Kernel 根据页描述读取不同精度，保持 CUDA Graph 可复用。压力消退后新页恢复高精度；已丢弃的低位不能凭空恢复。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>相对静态 FP8 / BF16 的延迟 SLO 违约率降幅</td><td>54% / 89%</td></tr><tr><td>Qwen3-8B Agent 负载，同主存预算</td><td>FP8 卸载 27% → 1%</td></tr><tr><td>32K 请求释放 1.2GB KV</td><td>原地约 4ms，无额外显存；复制重量化先需 1.5GB</td></tr></tbody></table>
+<p>实验基于 vLLM 0.26、RTX PRO 6000/H100/H200，非手机；低精度 Token 可能改变后续答案，延迟验证需要暂存输出并重新检查。新颖性高（精度成为 Runtime 调度资源，而非固定格式）；桌面及端侧研究价值高。建议测量系统内存压力下的释放延迟、输出质量、P95、功耗以及长时间压力下的行为，不直接外推服务器结果。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/15 本期发现</th><th>差异及成熟度</th><th>后续跟踪</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.18018">InferGen</a></td><td>12/14 公告；自动增量化与状态契约，研究原型</td><td>代码、WebGPU/移动后端、动态控制流</td></tr><tr><td><a href="https://arxiv.org/abs/2612.18060">Downshift</a></td><td>12/14 公告；运行中 KV 原地降精度</td><td>实现、质量、单机内存压力</td></tr><tr><td><a href="https://github.com/hypervolve-ai/rsi-compass">RSI-Compass</a></td><td>12/14 公告；开源评估协议及容器，Tier 2 实验尚未完成</td><td>独立复测、Tier 2 数据、Harness 任务</td></tr><tr><td><a href="https://r3trace.cs.washington.edu">R3Trace</a></td><td>12/11 论文提交、12/14 公告；多阶段证据依赖图</td><td>代码、证据质量与成本</td></tr></tbody></table>
+<p>HN 与 Trending 已检查；热门项目的增长本身不构成新颖性证据，未将既有工具包装列为头条。首次发现时间仅指本期雷达。</p>
+<h2>浏览器技术</h2>
+<h3>Safari 27.3 正式发布：CSS 计算能力与 Temporal</h3>
+<p>12/14 <a href="https://webkit.org/blog/18661/webkit-features-for-safari-27-3/">WebKit 官方说明</a>披露 87 项新功能及 435 项修复。重点是 Temporal 的日期/时刻/时区类型分离，以及 CSS 自定义函数、条件表达式与完整 attr() 支持：部分原先依赖 JavaScript 的样式逻辑可由 CSS 声明表达。属于已有标准的稳定落地，不是新语言机制首创；新颖性中、兼容性实测价值高。Safari 还增加自适应深色模式和 Siri 页面问答/标签操作，内部算法未充分披露，不认定为新 Agent 架构。</p>
+<h3>Edge：跨源 iframe 的焦点、媒体及网络治理</h3>
+<p>12/14 <a href="https://blogs.windows.com/msedgedev/2026/12/14/more-control-for-developers-over-focus-media-and-performance-in-complex-web-apps/">官方文章</a>系统说明三个不同层次的机制：Edge 158 已支持 focus-without-user-activation，限制跨 iframe 的非用户触发抢焦点；Edge 155 已支持 media-playback-while-not-visible，隐藏 iframe 时停止可听媒体但保留 JS 与页面状态；Network Efficiency Guardrails 仍是实验提案，可通过 Reporting API 报告过大图片、字体及未压缩资源。重新显示后 HTML 媒体需主动恢复，先前运行的 AudioContext 则可自动恢复。前两项不是今天首发，第三项未生产可用。新颖性中，嵌入式 Web App、浏览器媒体与网络治理实测价值高。</p>
+<h3>Chromium：WASM Custom Descriptors 继续试验</h3>
+<p>12/14 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/lOBR4T_2zZ0">Intent to Extend Experiment</a>说明 V8 正尝试将 Wasm descriptor 对象与 V8 Map 合并，目标是减少对象类型元数据开销，并通过真实 Heap、OOM 和性能观测验证。JS 互操作不在本轮实验范围。新颖性中高，值得跟踪但尚无实测收益。另有 <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/YQQMymnllkc">View Transition shadowRoots</a> 的发布意向审批进展，计划 M162；不是已经跨浏览器发布。</p>
+<h2>端侧 AI</h2>
+<p>除 InferGen、Downshift 外，12/14 llama.cpp 开放 PR <a href="https://github.com/ggml-org/llama.cpp/pull/34728">#34728</a> 与 <a href="https://github.com/ggml-org/llama.cpp/pull/34727">#34727</a> 分别针对 Adreno 830 Q4_K matvec 和 Adreno 830/840 大 head Attention 调整 Vulkan 工作组。<a href="https://github.com/ggml-org/llama.cpp/pull/34716">#34716</a> 继续推进 Metal 混合 KV 精度，延续 12/09 已报道方向。仅检查 PR 列表，未审计实现或性能，不列头条。</p>
+<h2>浏览器 × AI</h2>
+<h3>R3Trace：答案的每个信息单元可回溯至中间推理依赖与原始证据</h3>
+<p><a href="https://arxiv.org/html/2612.18709v1">华盛顿大学论文</a>（12/11 UTC 提交、12/14 公告）在多阶段长文处理时维护证据依赖关系，先递归回溯候选原始引文，再将最终答案拆成信息单元并细粒度匹配引文。与仅为最终答案补链接相比，可以检查中间证据如何传递。在 MultiHop-RAG 的 200 道题、609 篇文章（约 140 万 Token）上，Gemma-4-12B 的答案准确率为 86.5%，GPT-Researcher 为 69.0%，但引文 F1 仅 32.4% 对 31.0%；证据仍不够精确。新颖性中高、研究价值高。建议网页抽取和 Deep Research 分别评估答案正确性、引文精确率/召回率、跨阶段引用丢失；依赖图不证明语义因果真实性。作者提供 <a href="https://r3trace.cs.washington.edu">Demo</a>，未独立体验。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>RSI-Compass：递归进化要验证增量的增量</h3>
+<p><a href="https://arxiv.org/html/2612.18769v1">论文</a>（12/14 公告），<a href="https://github.com/hypervolve-ai/rsi-compass">源码</a>、<a href="https://hypervolve-ai.github.io/rsi-compass/">榜单</a>已可访问。v0.1 包含 5 类 10 个长任务，8 个使用物理隔离测试集。Tier 0 测冻结研究系统能力，Tier 1 测进化一次后的提升，Tier 2 比较已进化系统和原始系统在同一后续进化条件下的边际提升差：Δ_RSI = [P(R2¹)−P(R1)]−[P(R2⁰)−P(R0)]。任务迁移距离和递归阶数是独立维度。执行容器与只读验收容器分离，提交物用 SHA-256 绑定分数。</p>
+<table><thead><tr><th>Tier 1，GLM 5.3 Flash</th><th>Base→Base DualBrain-Retrieval</th><th>Base→Near DualBrain-Web</th></tr></thead><tbody><tr><td>原始系统</td><td>25.75</td><td>42.00</td></tr><tr><td>HyperAgents</td><td>38.90</td><td>47.09</td></tr><tr><td>Hill Climb</td><td>32.95</td><td>48.09</td></tr></tbody></table>
+<p>作者报告的近迁移并不总为正：Mixed40K 中 HyperAgents −2.82、Hill Climb −5.59，而 Skills Evolve +3.60。论文明确 Tier 2 对照协议已锁定但实证仍在进行，不能把 Tier 1 提升当成 RSI 证明。Observe：执行轨迹；Diagnose：迁移与失败分析；Improve：候选系统进化；Verify：冻结独立容器和预算；Learn：外层经验，二阶收益待证。新颖性高，RRSI 研究价值非常高。可先将目标固定为网页抽取 Harness，用四个冻结版本做等预算对照，不需要训练执行模型权重。</p>
+<h3>AMD MOAT：真实 GPU 跨平台迁移的经验回流（12/11 七日补推）</h3>
+<p><a href="https://rocm.blogs.amd.com/software-tools-optimization/moat-agent-ports/README.html">官方工程报告</a>：179 个 fork 中 127 个完成移植，119 个上游 PR 中 38 个合并/落地、77 个开放、4 个关闭。Agent 使用真实构建及测试反馈进行 CUDA/HIP 双平台验证，遇到可复用故障时更新共享 Skill（330+ 条经验，93 条运行时故障模式）。所有公开步骤经人工审核。厂商报告发现至少 70 个上游潜伏缺陷及 8 个 LLVM 编译器问题；不是独立统计。Observe：构建和真机测试；Diagnose：跨硬件失败；Improve：移植补丁；Verify：双平台、人工审查与上游合并；Learn：审核后共享经验。缺少等预算对照、经验独立迁移消融及全自动发布证明。新颖性中高（工程闭环而非新算法），迁移至 Chromium/WebKit/Firefox 多平台 WPT、编译器与 GPU 驱动回归研究价值高。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.18018v1">InferGen 第 5–8 节</a>、<a href="https://arxiv.org/html/2612.18060v1">Downshift 第 3–4 节</a>、<a href="https://arxiv.org/html/2612.18769v1">RSI-Compass 第 2–4 节</a>、<a href="https://arxiv.org/html/2612.18709v1">R3Trace 第 4–5 节</a>及 <a href="https://rocm.blogs.amd.com/software-tools-optimization/moat-agent-ports/README.html">MOAT</a>。</p>
+<p>检索覆盖开放关键词、HN/Trending、六家浏览器官方入口、Blink Intent、W3C/WHATWG/TC39/GPUWeb、arXiv CL/DC/AI recent、NVIDIA/AMD 技术博客及 llama.cpp PR。已读取历史聚合页进行主题去重，非逐篇全文比较。LiteRT-LM commits 访问失败；未穷尽新仓库、网络媒体、标准差分、全部论文及芯片厂商。无独立代码、真机或 Demo 复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>下一代推理 Runtime 需要把状态语义和资源调度从模型实现中解耦；自我改进评估也需要把搜索对象和验收对象解耦。</strong> InferGen 自动推导状态，Downshift 在运行中改变状态精度；RSI-Compass 冻结评估并比较边际进化能力，MOAT 以真实跨平台验证生成可复用经验。建议先研究能跨模型或任务复用的机制，再决定是否投入专用优化。</p>
