@@ -1,0 +1,50 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-16
+date: 2026-12-16 09:39:57
+---
+
+<p><strong>观察窗口：</strong>12 月 15 日 09:40—16 日 09:40（北京时间），重要遗漏回溯七日。本期两个头条：ToolDerive 由执行依赖决定工具检索目标，DEFECT 用 RoPE 坐标对与 Query 能量联合决定 KV 精度。未确认重大浏览器内核首发；不以新仓库数量凑数。所有性能数字均为作者或贡献者报告，未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. ToolDerive：工具相关性不等于可执行性</h3>
+<p>12/14 UTC 提交、12/15 arXiv 公告，<a href="https://arxiv.org/html/2612.22756v1">原始论文</a>。例如退款状态工具需要退货申请 ID，而用户未必提到生成该 ID 的工具。普通语义检索容易找到最终工具，却遗漏其前置能力。ToolDerive 在执行停滞时，以目标和当前已知数据类型建立任务局部依赖关系，反向寻找缺失输入的生产者，再检索工具并继续执行；不需要预先构建完整工具依赖图。关键是将“搜什么能力”与“如何表达检索词”分离，前者由依赖控制器决定，不只靠模型自由选择。<strong>流程：</strong>目标 → 缺失输入 → 检索生产者 → 执行与验证 → 更新依赖状态。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>321 个执行状态，看到前置条件后自由选择／明确要求遵守前置条件</td><td>19.9%／76.6% 选择当前缺失能力</td></tr><tr><td>预设干预：模型自由选择目标 → 依赖模型选择</td><td>任务完成率 8.3% → 56.7%</td></tr><tr><td>PlanBench-XL 共享 75 题、20 次检索上限</td><td>ToolDerive 70.7%；BRIA 17.3%；MCP-Zero 13.3%</td></tr><tr><td>MCP-Atlas 49 个只读任务</td><td>平均事实覆盖率 79.7%／40.1%／54.7%（ToolDerive／BRIA／MCP-Zero）</td></tr></tbody></table>
+<p>主实验是大规模工具目录中的零散依赖，使用声明的输出类型；MCP-Atlas 为经过筛选的只读子集，覆盖率不是任务成功率。各方法调用成本未证明相等，真实 WebMCP 工具可能没有足够准确的类型描述。新颖性高，值得深入研究与实测。工程启发：将工具返回 Schema、已获得的业务标识和未满足前置条件做成显式状态，比较自由检索、依赖引导检索和确定性依赖控制三组，验证成功率、调用次数与成本。</p>
+<h3>2. DEFECT：根据 Attention 实际敏感度分配 KV Cache 的比特</h3>
+<p>12/14 UTC 提交、12/15 公告，<a href="https://arxiv.org/html/2612.22714v1">原始论文</a>（作者注明 AAAI 2027 接收）。RoPE 将 Key 的固定两维坐标作为旋转对，传统逐维量化未必符合这一计算结构。DEFECT 在离线校准中为每个旋转对学习不同精度的二维码本，并以 Query 能量加权重构误差，然后在全模型预算内用动态规划分配精度。运行时以坐标对组织缓存，融合 Triton Attention 直接解码压缩标签，不构造完整稠密 Key。与昨天 Downshift 的运行中降精度不同，这里优化的是离线精度分配、表示及执行布局。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>历史缓存平均 2.13 bit/元素</td><td>实测持久 KV 存储较 BF16 缩小 7.33 倍</td></tr><tr><td>Qwen3-8B：仅 MSE → Query 加权 MSE，同配置</td><td>GPQA 54.55 → 58.08；LCB 38.85 → 46.29；RULER-128K 62.37 → 64.15</td></tr><tr><td>Llama3.1-8B，A800，batch 300</td><td>99.13 → 62.34 秒（1.59 倍）</td></tr><tr><td>单请求，220K 上下文</td><td>峰值 66.28 → 43.04 GiB；225.10 → 190.55 秒（1.18 倍）</td></tr></tbody></table>
+<p>2.13 BPE 指历史区的渐近码率，并非所有缓存及模型权重；保留高精度的近期 Token 等仍有开销。RULER 平均相对 BF16 下降 2.19–3.63 个百分点，不是无损。Qwen3-8B 校准约 13.43 分钟，A800 80GB，非移动端。论文给出 <a href="https://github.com/Shyanko/DefectQuant">代码地址</a>，本期未能访问该仓库，不能认定代码可用。新颖性高，深入研究价值高。建议以同模型同缓存预算比较真实任务正确性、TTFT、TPOT、内存及能耗，特别观察端侧单请求的收益。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/16 本期发现</th><th>差异与成熟度</th><th>后续跟踪</th></tr></thead><tbody>
+<tr><td><a href="https://arxiv.org/abs/2612.22756">ToolDerive</a></td><td>12/15 公告，依赖驱动工具发现，研究原型</td><td>公开实现、真实 WebMCP、等成本复测</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.22714">DEFECT</a></td><td>12/15 公告，RoPE 对级混合精度，研究原型</td><td>代码可用性、移动端算子</td></tr>
+<tr><td><a href="https://github.com/tetherto/qvac/releases/tag/sdk-v0.27.0">QVAC 0.27</a></td><td>12/14 UTC Release，12/15 社区报道；进程共享 Runtime、实验性 Web 后端</td><td>会话隔离、峰值内存、浏览器支持</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.22802">KV-CHEESE</a></td><td>12/15 公告，学习式 Agent KV 淘汰；摘要级观察</td><td>全文、训练成本、独立验证</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.19018">HarnessKG</a></td><td>12/11 UTC 提交、12/15 社区讨论；可进化超图记忆</td><td>多任务迁移、等预算搜索、真实轨迹</td></tr></tbody></table>
+<p>首次发现指本期雷达，不是仓库创建时间。检查了 Hacker News 12/15 归档、GitHub Trending 与开放搜索结果；普通 CDP 封装和缺少技术差异证据的新项目未收录。历史聚合页已读取并进行主题去重，未逐篇全文去重。</p>
+<h2>浏览器技术</h2>
+<h3>Chromium：AudioContext 异步状态切换进入开发者测试</h3>
+<p><a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/lbSPWM38b14">Blink DevTrial</a>：Chrome 原先在构造及 suspend() 时同步改变 state，与 Firefox、Safari 的异步行为不同；计划在 M159 桌面和 Android 测试统一行为。12/01 Chrome Stable 遥测显示，构造期间读取待切换状态的页面加载占 1.08%，suspend 期间占 0.10%，只是受影响上限而非实际故障比例。建议语音及媒体应用使用 statechange 与 Promise 判断实际状态。新颖性低（标准兼容），工程验证价值高。尚非稳定发布。</p>
+<h3>网络安全：Cloudflare 可编程 UDP 防护正式可用</h3>
+<p>12/14 官方发布、12/15 HN 讨论，<a href="https://blog.cloudflare.com/programmable-flow-protection-ga">原始技术文章</a>。PFP 允许客户用受验证的 C 程序对自定义 UDP 协议执行边缘过滤，并以本地验证器和 PCAP 重放测试规则。此前已有 Beta，本次属于正式落地；相对通用端口限速，可以利用应用协议语义减少误伤。适合研究 QUIC、实时媒体及游戏协议的边缘保护，不能等同于浏览器内核变化。新颖性中，网络工程研究价值高；缺少本期独立效果数据。</p>
+<p>另检查 WebKit、Mozilla、Edge、Opera、Brave 与 Chromium Intent，WHATWG、TC39、W3C、GPUWeb 列表。WebKitGTK/WPE 2.54.5 安全维护版本不算新机制；GPUWeb <a href="https://github.com/gpuweb/gpuweb/pull/11140">#11140</a> 为 subgroup matrix 提案改名，非新算法。W3C 12/15 更新 Linked Web Storage Protocol 与 CBOR-LD 草案，未完成版本差分，不作首发。</p>
+<h2>端侧 AI</h2>
+<h3>QVAC：从各进程独立加载模型转向共享 Runtime</h3>
+<p><a href="https://github.com/tetherto/qvac/releases/tag/sdk-v0.27.0">0.27 Release</a>（12/14 UTC）。同一用户的桌面进程可通过本地 socket 加入 Runtime，使用限权会话、一次性 60 秒令牌及请求限额，最多 16 个调用连接；目标是避免每个进程重复加载模型。新增 Swift 客户端与实验性浏览器后端。<a href="https://docs.qvac.tether.io/sdk/browser/">浏览器文档</a>明确：Dedicated Worker + WASM，支持 shader-f16 的 WebGPU，否则 CPU；依赖 OPFS、Web Locks、module worker，不需要跨源隔离头。仅支持 llama.cpp completion 模型，不能在浏览器或 iOS/Android Runtime 接入跨进程调用者。WebGPU 本地推理并非首次，新增价值是跨平台接口与桌面共享会话架构；新颖性中，实测价值高。建议测同用户多进程 PSS、模型加载次数、会话取消和权限隔离；不要把桌面共享能力误认为 Web 共享 GPU 权重。</p>
+<h3>KV-CHEESE 与 SYCL 工程观察</h3>
+<p><a href="https://arxiv.org/abs/2612.22802">KV-CHEESE</a>（12/14 UTC 提交，12/15 公告）使用常量大小循环控制器跟踪长 Agent 轨迹和已淘汰内容，稀疏 Runtime 保留逻辑前缀、异步回收物理槽，无须重新 Prefill。摘要报告 SWE-Bench Pro V2 淘汰约 60% KV 后维持 FULL-KV 通过率，多会话峰值吞吐相对弹性无淘汰池高约 40%。只核实摘要，未审计训练、任务数、硬件与置信区间，不列头条。</p>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/34832">llama.cpp #34832</a>（12/15 Draft）在 SYCL DPAS Decode Flash Attention 中提前加载 K/V tile 到寄存器，重叠加载与矩阵计算。Arc Pro B60、Llama3.1-8B Q4_K_M、Q8 KV，32K 深度 31.7 → 40.3 tok/s（约 +27%），8K 深度 53.7 → 62.2，零历史深度收益不足 1%。仅适用指定 head size 128 路径，F16 KV 不变；24 个新增测试通过，完整套件 4562/4564，另两项为基线既有失败。新颖性中，工程复测价值高，尚未合并。</p>
+<h2>浏览器 × AI</h2>
+<h3>Perplexity Agent API：探索后把重复浏览交给脚本</h3>
+<p>12/10 原始公告、12/15 HN 讨论，七日补推。<a href="https://www.perplexity.ai/en-GB/hub/blog/introducing-the-browser-in-the-agent-api">官方文章</a>披露沙箱 Chromium、Accessibility Tree 和 Code Mode 组合：模型先探索页面，再将多步操作放在脚本内执行，减少模型往返。作者案例用 40 次浏览器动作在 35 秒重访 20 页，中间没有模型调用。BU Bench V2.1 的同模型、同 Chromium、同 Judge、200 个真实网站任务比较中，GPT-6.2 Sol 从 66.5%（$0.49/任务）升至 75.1%（$0.60/任务）。这不是独立复测；成本增加且 Harness 多因素不同。新颖性中（既有脚本化执行路线的产品落地），工程价值高。适合比较动态探索与可重复脚本，并隔离授权和外部副作用。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>HarnessKG：将记忆内容与关系结构作为进化对象</h3>
+<p><a href="https://arxiv.org/html/2612.19018v1">原始论文</a>，12/11 UTC 提交，12/15 HN 讨论（七日补推，作者注明 AAAI-27 接收）。模型写出结构化记忆规格，确定性编译器构造超图，把示例、类别提示及容易混淆的规则关联起来。以失败样本产生修改，保留互补候选，按逐步增加的验证预算筛选，最终冻结后才访问测试集。不是简单增大记忆库。</p>
+<table><thead><tr><th>作者实验</th><th>平均准确率</th></tr></thead><tbody><tr><td>三种分类任务，三种构建 seed，ACE / MCE / HarnessKG</td><td>42.6% / 51.4% / 54.0%</td></tr><tr><td>单 seed 等预算独立采样 / 进化搜索</td><td>53.0% / 55.9%</td></tr><tr><td>冻结记忆迁移到 DeepSeek-V4-Flash，无记忆 / 有记忆</td><td>32.1% / 59.0%</td></tr></tbody></table>
+<p>MCE 的平均差异在按 seed 与按样本统计时结论不一致，作者不主张总体显著领先；超边二元化对照差异不显著（+1.9pp，p=.109）；等预算独立采样对照仅单 seed。迁移对照为无记忆基线，不证明优于重新优化的记忆。实验为单次分类，不是生产浏览器多轮任务。Observe：预测与失败；Diagnose：混淆规则；Improve：改写规格、重组；Verify：冻结保留集；Learn：保留可复用记忆。具备记忆改进闭环，未证明改进器自身递归进化。新颖性中高，RRSI 研究价值高。可在固定网页抽取任务上比较结构化文本、关系图和超图，采用等预算搜索、跨任务与跨模型冻结迁移、独立评分，无需训练权重。</p>
+<h2>开源与论文</h2>
+<p>优先精读 <a href="https://arxiv.org/html/2612.22756v1">ToolDerive</a>（执行依赖与工具选择）、<a href="https://arxiv.org/html/2612.22714v1">DEFECT</a>（精度预算与硬件执行）、<a href="https://arxiv.org/html/2612.19018v1">HarnessKG</a>（记忆进化与迁移）；工程对照 <a href="https://github.com/tetherto/qvac/releases/tag/sdk-v0.27.0">QVAC</a>、<a href="https://github.com/ggml-org/llama.cpp/pull/34832">SYCL PR</a>。</p>
+<p><strong>检索局限：</strong>已按开放发现、官方与标准、社区/论文、已知项目 PR 检索；未穷尽各内核、Web 标准版本差分、所有芯片厂商及新仓库；DEFECT 仓库访问失败，KV-CHEESE 仅摘要，未进行模型/真机独立复测。W3C Linked Web Storage 详情访问失败。</p>
+<h2>今天的一个判断</h2>
+<p><strong>让系统显式表达任务所需的状态，而不是把所有信息都交给模型自由处理。</strong> ToolDerive 将执行依赖交给控制器；DEFECT 将精度分配交给可计算的敏感度；QVAC 将共享资源交给 Runtime；HarnessKG 将经验编译成可验证记忆结构。对浏览器 Agent，优先验证依赖驱动工具发现；对端侧推理，优先验证缓存压缩的单会话代价；对 RRSI，优先验证结构化记忆是否在等预算及独立迁移条件下优于普通文本。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
