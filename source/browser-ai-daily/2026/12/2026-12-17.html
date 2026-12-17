@@ -1,0 +1,47 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-17
+date: 2026-12-17 09:37:18
+---
+
+<p><strong>观察窗口：</strong>12 月 16 日 09:37—17 日 09:37（北京时间），重要遗漏回溯七日。两项头条：GCPU 将 Agent 执行环境移入 GPU；vHarness 将异步控制逻辑移入形式化验证的微内核。另跟踪 Dawn 稳定 ABI、Vulkan 自动融合、CoKV 和独立统计审计。性能数据均为作者报告，未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. GCPU：让模型和工具在 GPU 内部共享执行环境</h3>
+<p>12/16 <a href="https://www.tomshardware.com/tech-industry/artificial-intelligence/developers-build-an-open-source-os-that-runs-ai-agents-inside-an-nvidia-gpu-gcpu-ditches-cpu-round-trips-to-run-bash-git-and-python-in-vram-claims-sandboxes-130x-faster-than-on-a-cpu">第三方报道</a>，开发者至少在 12/12 已公开介绍，准确首次开源时间未核实。<a href="https://github.com/Generated-Computers/GCPU">Apache-2.0 项目</a>将常驻 CUDA Graph、调度、工具执行和显存文件系统组合；模型等待工具时可以保留 KV 状态，GPU 内部完成部分 Bash、Git、Python、SQLite 操作后继续推理。工作区支持写时复制分叉。相对传统 GPU 推理、CPU 容器执行的架构，创新点是把部分控制与工具状态放在同一设备，不是又一个 MCP 包装。</p>
+<table><thead><tr><th>项目作者 A100 测试</th><th>原方案</th><th>GCPU</th></tr></thead><tbody><tr><td>1000 次隔离工具轮次</td><td>bwrap 93.96 s</td><td>0.72 s（约 130 倍）</td></tr><tr><td>128 分支，500 文件 / 3.9 MiB 工作区</td><td>bwrap + copytree 14.04 s</td><td>0.72 s（约 19.5 倍）</td></tr><tr><td>Qwen4-35B-A3B FP8 + MTP，B=1</td><td>vLLM 203.8 tok/s</td><td>274.7 tok/s</td></tr></tbody></table>
+<p>130 倍是微型隔离工作负载，不是完整任务加速；原方案和新方案的隔离边界不能直接视为等价。项目在 Linux x86-64 / CUDA 环境验证，不支持把完整浏览器搬进 GPU；大型原生构建、联网工具仍有限制。<a href="https://github.com/Generated-Computers/GCPU/blob/main/docs/STATUS.md">状态文档</a>列出硬件机密计算远程证明仍待验证，因此不能将显存内明文处理视为已证明的硬件级安全隔离。第三方报道并非上述性能数字的独立复测。</p>
+<p><strong>技术新颖性：高；研究价值：高。</strong> 可先在固定文件任务上比较 CPU 沙箱与 GPU 内执行的总延迟、显存、结果一致性、分叉和隔离。对 Browser Agent，优先研究小型证据处理、状态快照和任务分叉，不是迁移完整 Chromium。</p>
+<h3>2. vHarness：把 Harness 的异步正确性变成可证明的约束</h3>
+<p>12/13 UTC 提交，七日补推，<a href="https://arxiv.org/html/2612.20556v1">原始论文</a>。传统 Harness 在等待模型、插件或工具 I/O 时，多个异步事件可能同时修改会话控制状态。vHarness 将关键状态移入每会话 Rust/WASM 微内核，UI、模型和外部 I/O 保留在服务层。每次内核调用原子完成，工具授权绑定已批准参数；提交状态与带 epoch 的执行中状态分离，取消或崩溃恢复时递增 epoch，旧回调不得更新当前状态。Verus 证明覆盖单次调用、执行轨迹和符合约束的宿主适配层。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>veriPi / veriDSH 原有测试</td><td>17,719 项全部通过</td></tr><tr><td>可执行故障复现</td><td>63/63 被阻止</td></tr><tr><td>846 项历史有状态 Bug 修复分析</td><td>52.0% 可由该架构结构性预防</td></tr><tr><td>Node.js 中位每轮控制开销</td><td>+1.01 / +1.09 ms</td></tr></tbody></table>
+<p>历史缺陷比例不是线上实际故障下降率；证明依赖宿主契约，外部不可逆副作用不会因取消而自动撤回。启用崩溃安全磁盘日志还增加约 100ms/轮（作者 ext4/LVM 测试）。<strong>新颖性高；研究及实测价值非常高。</strong> 对浏览器工具执行器可借鉴 epoch、一次性动作授权、原子状态提交与异步故障注入；将确定性控制契约与可变策略分离，有助于固定 RRSI 的验收边界。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/17 本期发现</th><th>差异与成熟度</th><th>跟踪信号</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/Generated-Computers/GCPU">GCPU</a></td><td>12/16 社区报道；GPU 内 Agent Runtime，开源原型</td><td>独立复测、隔离、消费级 GPU</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.20556">vHarness</a></td><td>12/13 提交；异步状态微内核证明</td><td>公开复现、宿主约束、浏览器适配</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.23532">CoKV</a></td><td>12/15 提交；跨 GPU KV 页所有权</td><td>代码、低并发及互连瓶颈</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.23740">Audited Discovery</a></td><td>12/15 提交；独立审计与多重检验</td><td>独立迁移、统计假设与成本</td></tr></tbody></table>
+<p>首次发现指本期纳入，非仓库创建日期。检查 <a href="https://news.ycombinator.com/front?day=2026-12-16">HN</a> 和 <a href="https://github.com/trending">Trending</a>，历史聚合索引未见上述四项标题；未逐篇全文去重。</p>
+<h2>浏览器技术</h2>
+<h3>Dawn 稳定 C ABI 与 Android WebView 图形治理</h3>
+<p>12/15 <a href="https://developer.chrome.com/blog/new-in-webgpu-157-160">Chrome 157–160 技术汇总</a>。Dawn 增加稳定 API 标记、主次版本及 GetStableProcAddress；实验 API 可由实例开关拒绝，适合 Android WebView 等嵌入方建立稳定调用边界。AndroidX WebKit 新增 setWebGraphicsEnabled（需 WEB_GRAPHICS_ENABLED 支持），可同时关闭 WebGPU 和 WebGL；关闭后 requestAdapter 返回 null。还可强制 OpenGL ES 后端测试兼容模式；WGSL 64 位 atomic-vec2u-min-max 仅支持 min/max 写入，不能当通用 64 位原子或同步原语。属于多版本汇总而非当日首发。新颖性中，移动端治理与兼容实测价值高。</p>
+<h3>Edge 睡眠策略及 Brave DBSC 隔离</h3>
+<p>12/16 <a href="https://blogs.windows.com/msedgedev/2026/12/16/edge-makes-the-most-of-your-memory-with-improved-sleeping-tabs/">Edge</a> 披露默认睡眠时间由 2 小时改为 15 分钟，自 Edge 152 开始；6/23–7/06 Windows Stable 实验中 P95 内存下降约 138 MB。是既有策略优化，不是当天新引擎。<a href="https://brave.com/latest/">Brave 1.101.66</a>（12/16）修复第三方 iframe 注册的 DBSC 跨站持久化绕过存储分区的问题。值得增加跨站身份隔离回归测试，但属安全修复，不提升为头条。Mozilla 同日<a href="https://blog.mozilla.org/en/mozilla/internet-policy/post-quantum-transition-policy-agenda/">后量子政策文章</a>披露 52% Firefox 安全连接已有后量子密钥交换保护，并非新协议发布。</p>
+<h2>端侧 AI</h2>
+<h3>Vulkan 自动生成算子融合已合并</h3>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/33412">llama.cpp #33412</a> 11/30 提出，12/16 合并。将主 Shader 后续逐元素、RoPE、存储操作自动拼接成 GLSL，支持 reshape/view 和多个输出分支，减少手写融合规则和 dispatch。作者早期对照：Granite 4.0 H Tiny 每 token dispatch 1218→839，5090 Decode +29.2%、4070 +16.2%；Qwen3.5-4B 773→573，5090 Decode +13.9%。PR 后续版本有进一步正确性检查及第三方 GPU 测试，数字不是最终所有设备统一结果。作者披露 AI 辅助，不能据此认定自主进化。新颖性中高，建议重点测移动 Vulkan 驱动编译开销、缓存、数值正确性与功耗。</p>
+<h3>CoKV：将 KV 页的存储所有权与计算执行者分离</h3>
+<p><a href="https://arxiv.org/html/2612.23532v1">论文</a> 12/15 UTC 提交。每张 GPU 负责一部分 KV 页，执行 GPU 按层收集所需缓存，同时跨 PCIe 并行恢复、跨 NVLink 传输。SGLang 原型在 8×B200/H200 上回放真实 Coding Agent 轨迹。192 TraceLab 会话 B200，Cooperative Sticky 相对 HiCache Sticky 的 P95 TTFT 下降 45.1%；开启负载路由后吞吐由 13.12 到 15.3 req/s。低负载时本地命中的传统方案略快；H200 48 会话相对模拟 LMCache P95 TTFT 下降 11%。是服务器多 GPU 研究，不能外推手机。新颖性中高，端云状态调度研究价值高。</p>
+<h2>浏览器 × AI</h2>
+<p>12/15 <a href="https://vercel.com/blog/making-the-web-agent-native-with-webmcp">Vercel WebMCP 实践</a>再次介绍网页工具在活动标签页中运行的模式；与已报道 Opera WebMCP 和 ToolDerive 属互补实现，没有确认新的浏览器机制，不重复列为头条。建议将 vHarness 的动作生命周期约束作为 WebMCP 工具执行层的研究假设：调用授权、输入校验、页面导航后的旧回调失效，以及实际副作用核验，均需独立测试。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>Audited Discovery：独立保留集还需要多重检验控制</h3>
+<p>12/15 UTC 提交，<a href="https://arxiv.org/html/2612.23740v1">Controlling False Discoveries via Auditing Scientific Agents</a>。作者评估五个研究 Agent，发现它们生成了不少真实候选，但最终报告中 18–66% 是错误发现。将候选登记与报告决策分离，由独立审计器在不可见保留集检验全部登记候选，再采用 Benjamini–Yekutieli 多重检验控制错误发现率；作者观测 FDR 最高 1.3%，但五个 Agent 中四个的真实发现数减少 5.5–35%，另一个增加 63%。单独使用保留集或只在搜索数据上做多重检验均不足。FDR 是跨运行的期望错误发现比例，不是单项结论的错误概率。</p>
+<p>Observe：记录候选；Diagnose：识别选择偏差；Improve：未自动改写 Harness；Verify：隔离数据与多重检验；Learn：没有持续进化证据。与 EvidenceTree 相关，但侧重批量科学主张的报告错误率，不等同于多轮候选选择的任意时刻有效检验。迁移 RRSI 时可预先定义可检验的收益主张和独立确认集，比较单次验收与批量校正，测量真收益保留率和错误接受率，不需要权重训练。新颖性中高，研究价值非常高。</p>
+<p>12/15 <a href="https://sakana.ai/sakana-code-release/">Sakana Code / Fugu Max v2</a> 宣布开放核心引擎与 CLI，提出模型和 Harness 共同演进，但官方明确这是第一轮、持续共进化属于后续计划；目前不作为已实现 RSI 闭环。</p>
+<h2>开源与论文</h2>
+<p>优先阅读：<a href="https://arxiv.org/html/2612.20556v1">vHarness</a>（异步正确性），<a href="https://github.com/Generated-Computers/GCPU">GCPU</a>（GPU 驻留执行），<a href="https://github.com/ggml-org/llama.cpp/pull/33412">Vulkan 自动融合</a>（已合并），<a href="https://arxiv.org/html/2612.23740v1">独立审计</a>（统计验收），<a href="https://arxiv.org/html/2612.23532v1">CoKV</a>（状态所有权）。</p>
+<p><strong>检索局限：</strong>按开放发现、官方与标准、社区及论文、已知项目工程深挖进行；检查 W3C、WHATWG、TC39、GPUWeb 入口以及主要厂商搜索结果，未穷尽全部标准差分、WebKit 构建、网络媒体、端侧论文或新仓库。GCPU REPORT.md 访问失败，未执行独立代码构建、性能复测或形式化证明复跑。</p>
+<h2>今天的一个判断</h2>
+<p><strong>Agent Runtime 的下一阶段不仅要减少模型与工具之间的往返，更要明确状态所有权和可验证边界。</strong> GCPU 改变工具执行位置，vHarness 保护会话状态，CoKV 分离缓存所有权和计算者，Vulkan 自动融合减少执行边界开销，独立审计保护最终评价。近期最值得浏览器客户端实测的是 Vulkan 自动融合与 Dawn 稳定接口；RRSI 优先阅读独立审计及 vHarness，但不要将证明控制状态正确等同于证明任务结果正确。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
