@@ -1,0 +1,38 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-18
+date: 2026-12-18 09:44:32
+---
+
+<p><strong>观察窗口：</strong>12 月 17 日 09:44—18 日 09:44（北京时间），重要遗漏回溯七日。三项重点：WebKit 动画执行架构重构、LiteRT 桌面异构加速、MolmoWeb2 端侧视觉 Agent。实验数字均为原作者或厂商报告，未独立复测。</p>
+<h2>今天最值得看</h2>
+<h3>1. WebKit Threaded Animations：将动画语义计算与系统合成解耦</h3>
+<p>12/17 <a href="https://webkit.org/blog/18684/threaded-animations-in-safari-27-3/">WebKit 工程文章</a>详细披露 Safari 27.3（12/14 发布）的架构变化。过去加速动画需要将 Web Animations 语义映射为 Core Animation 的动画表示；当两套语义不一致时，动画可能退回网页主线程。现在 WebKit 在 UI 进程的独立线程直接计算动画属性，与 Web 进程共享动画计算代码，再由 Core Animation 合成图层。这不是取消 Core Animation，而是重新划分计算与合成的职责。</p>
+<table><thead><tr><th>执行路径</th><th>动画计算</th><th>合成</th></tr></thead><tbody><tr><td>旧加速路径</td><td>Core Animation 表示</td><td>Core Animation</td></tr><tr><td>Threaded Animations</td><td>UI 进程 WebKit 动画线程</td><td>Core Animation</td></tr><tr><td>影响布局的动画</td><td>Web 进程主线程</td><td>正常渲染流程</td></tr></tbody></table>
+<p>Safari 26.4 已先应用于滚动驱动动画，27.3 扩至所有可加速动画。现在可加速 offset、非 1 倍 playbackRate、add/accumulate 合成以及更广范围的 cubic-bezier；同一元素混合滚动和时间驱动动画也受益。linear() 与 steps() 的加速目前见于 Technology Preview。没有公开定量耗电或帧率结果。<strong>新颖性高，实测价值非常高。</strong> 建议用长 JavaScript 任务加上述动画的可重复页面，在 Safari/WKWebView 真机上记录掉帧、CPU、能耗和动画事件一致性；不能把所有 CSS 属性视为已脱离主线程。</p>
+<h3>2. LiteRT：一个推理接口连接 RTX、Apple Neural Engine 与 Intel NPU</h3>
+<p>12/17 <a href="https://developers.googleblog.com/en/run-gemma-4-faster-on-desktop-with-new-litert-accelerators/">Google 官方发布</a>，<a href="https://github.com/google-ai-edge/LiteRT/releases/tag/v2.5.0">LiteRT v2.5.0</a>。TensorRT RTX 首次加载编译并缓存设备专用引擎，以剥离权重的子图与 CUDA 虚拟内存共享权重存储；Apple Core AI 在本机完成特化，分块 Attention 处理长输入；OpenVINO 在模型文件中封装不同上下文长度的图，运行时选择能容纳输入的最小图。这是已有推理框架的异构后端落地，并非三种全新数学算法。</p>
+<table><thead><tr><th>厂商实验</th><th>基线</th><th>新后端</th></tr></thead><tbody><tr><td>RTX 5080 / Gemma 4 26B-A4B / 64K TTFT</td><td>15.1 s (llama.cpp)</td><td>9.0 s</td></tr><tr><td>同场景 Decode</td><td>108.2 tok/s</td><td>159.8 tok/s</td></tr><tr><td>M4 Pro / E2B / 16K 摘要</td><td>LiteRT Metal GPU</td><td>1.5 倍速度，约 1/13.2 SoC 增量能耗</td></tr><tr><td>Intel Core Ultra 9 386H / 12B / 32640 tokens</td><td>LiteRT iGPU WebGPU</td><td>约 1.3 倍 Decode，约一半每 token SoC 能耗</td></tr></tbody></table>
+<p>RTX 测试为暖缓存、FP16 KV、关闭 MTP，但权重量化格式不完全相同；128K/256K 至少需 20 GiB 可用主存。Apple 为 Mac 实测而非手机，Intel 数据不含编译开销。<strong>新颖性中高，工程实测价值非常高。</strong> 建议统一模型及质量约束，对比冷启动编译、TTFT、P95、PSS、能耗和网页合成竞争；不把统一接口误读成自动跨 GPU/NPU 协同执行。</p>
+<h3>3. MolmoWeb2：2B 端侧视觉网页 Agent 与完整训练报告</h3>
+<p>Ai2 <a href="https://allenai.org/blog/molmoweb2">12/02 首发，12/16 更新 2B 权重</a>；<a href="https://arxiv.org/html/2612.27067v1">技术论文</a>12/16 UTC 提交、12/17 公告。两阶段监督训练后，在真实网站异步进行强化学习；网页轨迹生成与训练并行，通过限制过旧策略生成的轨迹减少偏差。作者报告训练步骤耗时约降至三分之一。新价值是公开小模型及训练数据、代码和中间检查点，允许独立复现和拆分贡献，而非视觉点击本身首次出现。</p>
+<table><thead><tr><th>模型（作者评估）</th><th>Online-Mind2Web</th><th>Odysseys 完美完成率</th></tr></thead><tbody><tr><td>2B</td><td>45.1%</td><td>6.5%</td></tr><tr><td>4B</td><td>60.3%</td><td>30.5%</td></tr><tr><td>9B</td><td>66.8%</td><td>38.5%</td></tr><tr><td>27B</td><td>75.3%</td><td>46.0%</td></tr></tbody></table>
+<p>2B 官方称需 8 GB GPU 内存，并演示 M5 Max 笔记本本地运行；长任务表现有限，不能据此认为手机可用或能够替代云端 Agent。<strong>新颖性中高，实测价值高。</strong> 适合作为冻结的本地视觉执行模型，比较截图与 DOM/Accessibility Tree、工具授权及复杂任务云端升级策略。训练收益不属于纯 Harness 进化证据。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/18 纳入跟踪</th><th>进展与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://webkit.org/blog/18684/threaded-animations-in-safari-27-3/">Threaded Animations</a></td><td>12/17 技术披露，稳定版架构</td><td>真机帧率、事件语义</td></tr><tr><td><a href="https://github.com/google-ai-edge/LiteRT">LiteRT 2.5</a></td><td>12/17 发布，异构加速后端</td><td>冷启动、NPU 能耗、设备兼容</td></tr><tr><td><a href="https://allenai.org/blog/molmoweb2">MolmoWeb2-2B</a></td><td>12/16 权重更新，12/17 论文公告</td><td>独立本地复测、失败恢复</td></tr><tr><td><a href="https://arxiv.org/abs/2612.24182">Harness Matters</a></td><td>12/15 提交，故障诊断对照研究</td><td>浏览器 Trace 迁移</td></tr></tbody></table>
+<p>首次发现指本期纳入。历史聚合索引未见以上标题；不保证早期全文未提及。GitHub Trending 可访问，HN 当日归档访问失败；未核实达到技术门槛的新仓库首发。</p>
+<h2>浏览器技术</h2>
+<p>WebKit 的线程化动画为本期核心。Chromium <a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/Nd2x0tbTrLc">Resource Timing Service Worker Router 字段</a>仍在推进与标准一致的 workerMatchedRouterSource、workerFinalRouterSource；原 Intent 为 4/8，不是今天首次提出。对网络性能归因有价值，但不提升为头条。检查了 W3C、WHATWG、TC39、GPUWeb 入口及 Chrome、Firefox、Edge、Opera、Brave 官方搜索结果，未核实另外达到头条门槛的当日新内核机制；未完成所有规范差分审计。</p>
+<h2>端侧 AI</h2>
+<p>除 LiteRT 异构加速，12/17 <a href="https://github.com/google-ai-edge/LiteRT-LM/commits/main/">LiteRT-LM 主分支列表</a>显示将 num_draft_tokens 暴露给 Web SDK JavaScript 调用者。这是推测解码候选长度控制的接口落地，非新算法；具体 commit 详情访问失败，未审计实现。<a href="https://github.com/ggml-org/llama.cpp/pull/35031">llama.cpp #35031</a> 提出 Zaya 1.5 TiDAR 自推测解码，支持单次及两次 Forward 路径，贡献者认为后者适合低带宽设备，但未给定量数据；仍待审查，暂作低优先级跟踪。此前 Vulkan 自动融合相关后续修复不重复报道。</p>
+<h2>浏览器 × AI</h2>
+<p>MolmoWeb2-2B 使浏览器端本地视觉 Agent 有新的可复测基线。建议先做只读网页信息检索，以冻结模型对照纯截图、结构化网页信息与混合输入，测成功率、截图处理成本、操作次数、拒绝越权行为和隐私边界。对于本地推理与网页工具执行，权限校验仍由浏览器负责，不依赖模型置信度。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>Harness Matters：诊断工作应该交给模型还是确定性分析工具？</h3>
+<p>12/15 UTC 提交，七日补推。<a href="https://arxiv.org/html/2612.24182v1">SINTEF 等机构论文</a>使用 RCAEval 的 47 个故障注入案例，固定工作流，对照无遥测、Python 沙箱分析原始遥测和只读 BARO 指标排名工具；共 17 个本地及 13 个托管模型。11/17 本地模型使用结构化分析工具显著优于代码沙箱，最高服务定位准确率 0.66，BARO 参考规则为 0.40；四个 2026 年 OpenAI 模型中三个在代码沙箱达到 0.84–0.86。某些模型会盲从工具排名，另一些则能纠正排名。作者对另一子集复测，20 个模型对照中的 16 个保持方向与显著性。不是普遍跨模型结论：本地每案例一次，托管三次，样本及数据表示会影响结果。</p>
+<p>Observe：故障注入遥测；Diagnose：比较工具排名和模型独立分析；Improve：尚无自动修改 Harness；Verify：已知故障服务、配对统计、另一子集；Learn：未证明经验自动回流。迁移 Chromium/WebKit/Firefox 时，可用已知回归的 Trace、Crash 或 Pinpoint 数据，将固定分析工具、代码沙箱及混合路径作为等预算候选；以独立已知根因作为评分，不用工具排名自身当真值。<strong>新颖性中，RRSI 研究价值高。</strong> 无需训练模型权重；不认定为已完成 RSI 闭环。</p>
+<h2>开源与论文</h2>
+<p>推荐精读：<a href="https://webkit.org/blog/18684/threaded-animations-in-safari-27-3/">WebKit 动画线程</a>、<a href="https://developers.googleblog.com/en/run-gemma-4-faster-on-desktop-with-new-litert-accelerators/">LiteRT 异构加速</a>、<a href="https://arxiv.org/html/2612.27067v1">MolmoWeb2 完整报告</a>（重点第 3–5 节）、<a href="https://arxiv.org/html/2612.24182v1">Harness Matters</a>（第 III–IV 节）。本期执行开放发现、官方发布、社区/论文、已知仓库深挖四类检索；HN 当日归档失败，GitHub 新仓库、网络媒体、端云协同、标准差分及论文覆盖有限。历史去重依据聚合索引。没有独立构建、模型运行或真机实验。</p>
+<h2>今天的一个判断</h2>
+<p><strong>执行职责的重新划分，比单项算法速度更值得架构团队关注。</strong> WebKit 让动画语义由自己控制、系统专注合成；LiteRT 让同一接口使用不同硬件特化计算；RCA 研究说明模型和确定性工具的分工影响诊断质量。建议优先实测动画线程与 Apple Neural Engine 后端；RRSI 则优先研究不同模型下的分析职责分配、独立根因验收及跨环境迁移。</p>
+<p><a href="/browser-ai-daily/">返回日报归档</a></p>
