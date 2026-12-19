@@ -1,0 +1,39 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-19
+date: 2026-12-19 09:22:51
+---
+
+<p><strong>观察窗口：</strong>12 月 18 日至 19 日上午（北京时间），重要进展回溯七日。今日三项重点：ESPA 超内存端侧推理、Prefix-Cache Thrashing 的会话级资源控制、FlashProve 可验证推理。实验均为原作者报告，未独立复跑。</p>
+<h2>今天最值得看</h2>
+<h3>1. ESPA：把 SSD、内存、GPU 与 Agent 上下文作为整体设计</h3>
+<p>12/17 UTC 提交、12/18 公告，<a href="https://arxiv.org/html/2612.29160v1">ESPA 论文</a>。LUMI 将 MoE 专家权重放在 SSD，并在主存和 GPU 建立三级缓存，重叠专家读取与计算。不同于仅将 KV Cache 卸载到磁盘，这次主要处理超出物理内存的模型权重。Log-Structured Context 以追加日志维护上下文，达到预算后仅压缩较早约 40% 的内容，保留较新约 60% 的原文并重定位缓存。FusedSearch 则将检索、网页读取和片段选择合并为一次受约束的调用。</p>
+<table><thead><tr><th>作者实验</th><th>基线</th><th>ESPA/LUMI</th></tr></thead><tbody><tr><td>M5 Max / 128 GiB / DeepSeek-V4.1-Flash FP8 Decode</td><td>0.55 tok/s（oMLX）</td><td>8.30 tok/s</td></tr><tr><td>iPhone 18 Pro Max / MiniCPM-V 4.7 Decode</td><td>9.28 tok/s（LES）</td><td>11.66 tok/s</td></tr><tr><td>M5 Max / Qwen3.6 后续轮 TTFT</td><td>约 3 s（无复用）</td><td>0.05–0.08 s</td></tr></tbody></table>
+<p>1.6T DeepSeek-V4-Pro 的专家权重约 765.6 GiB，Mac 另一个实验以约 96 GiB 峰值运行，Decode 1.22 tok/s、8K TTFT 188.5 秒（附录表 13）。这说明能运行不等于交互可用；手机只测试了较小模型。整套 Runtime 比较并非单机制消融，手机实现复用了 LES 专家调度。已有的专家卸载、上下文截断都不是首次提出，真正增量是跨存储层的专家调度与缓存保留式 Harness 联合设计。<strong>新颖性中高，实测价值非常高。</strong> 重点测试 SSD 读取量、能耗、连续任务 TTFT、压缩后证据保真；尚未核实公开实现及独立复测。</p>
+<h3>2. Prefix-Cache Thrashing：Agent 服务的过载可能持续到流量回落之后</h3>
+<p>12/17 UTC 提交、12/18 公告，Iowa State University <a href="https://arxiv.org/html/2612.29390v1">扩展论文</a>，替代并扩展 <a href="https://arxiv.org/abs/2611.08902">11 月版本</a>。多轮 Agent 的长前缀在工具调用等待期间可能被淘汰，下一轮需要全量 Prefill，计算积压进一步扩大活跃会话工作集，形成正反馈。新贡献不是 LRU 缓存淘汰本身，而是通过排队模型、跨引擎实验及多副本验证研究失稳阈值与会话级准入控制。</p>
+<table><thead><tr><th>论文实验</th><th>结果</th></tr></thead><tbody><tr><td>200 会话短时突发，SGLang/vLLM 7B/8B</td><td>30/30 初始实验出现持续缓存失效</td></tr><tr><td>进入失稳后</td><td>会话中位延迟至少 20.8–35.4 倍；未缓存 Prefill 9.5–25.9 倍</td></tr><tr><td>限制并发会话并排队</td><td>30/30 初始实验避免失稳</td></tr><tr><td>4 个 A100 副本，400 会话突发</td><td>普通负载逃逸路由传播至全部副本；按副本限制会话的对照保持缓存命中</td></tr></tbody></table>
+<p>在论文 FCFS/LRU 模型下，全部缓存未命中时的吞吐决定失稳阈值；结论有调度与工作负载假设，不是任意系统的通用定律。限制会话会增加排队等待，不保证 P95 改善。<strong>新颖性高（扩展研究），实测价值非常高。</strong> 浏览器 Agent 网关应监测活跃会话、前缀命中率、未缓存输入量、排队和工具等待；对照请求级限流、会话级准入与按缓存容量路由。可迁移至本地多 Tab Runtime，但尚无移动端验证。</p>
+<h3>3. FlashProve：浏览器有机会验证远端模型计算证明</h3>
+<p>12/17 <a href="https://www.anthropic.com/research/progress-on-flashprove">Anthropic 官方更新</a>，12/18 出现后续报道，七日补推。相较 11 月原型，新增模型架构隐藏、约束执行证明、长上下文、Rust/WASM 验证器。计算轨迹改为按比特表示并减少冗余承诺，降低证明开销。模型提供者先承诺模型与规则，再生成回复和重计算证明；客户端校验证明。并非证明答案正确，也非逐 Token 采样执行的完全等价证明。</p>
+<table><thead><tr><th>Llama 4 Maverick 作者实验（1K 输入）</th><th>证明吞吐 / H100</th><th>验证耗时</th></tr></thead><tbody><tr><td>旧版 4-bit</td><td>110 tok/s</td><td>21 s</td></tr><tr><td>新版 10-bit</td><td>3680 tok/s</td><td>0.3 s</td></tr><tr><td>架构隐藏 12-bit</td><td>2900 tok/s</td><td>0.3 s</td></tr><tr><td>BF16 原权重承诺</td><td>852 tok/s</td><td>0.6 s</td></tr></tbody></table>
+<p>快速模式最高 256K，架构隐藏及 BF16 最高 128K；1K 快速模式证明仍约 23 MB（344 请求共享），CPU 验证时间不能视为手机或 WASM 实测。BF16 算术舍入不同于真实 GPU；Rust 核心逻辑与 Lean 验证器有形式化关联，但外围代码和 GPU prover 未完全证明，未独立安全审计。<strong>新颖性高，研究价值非常高。</strong> 对浏览器端云协同，优先验证 WASM 耗时、网络证明成本、承诺的模型身份与实际用户请求绑定；不能用密码学证明代替语义验收。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/19 纳入跟踪</th><th>进展与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.29160">ESPA</a></td><td>12/18 公告，研究原型</td><td>代码、SSD/功耗、跨设备验证</td></tr><tr><td><a href="https://arxiv.org/abs/2612.29390">Prefix-Cache Thrashing</a></td><td>12/18 公告，扩展论文</td><td>真实流量、缓存感知会话准入</td></tr><tr><td><a href="https://www.anthropic.com/research/progress-on-flashprove">FlashProve 更新</a></td><td>12/17 发布，研究原型</td><td>WASM 实测、安全审计</td></tr><tr><td><a href="https://github.com/tetherto/qvac-grid">QVAC Grid</a></td><td>12/18 官方开源，C++20/LibTorch 服务端</td><td>同配置复测、单机制消融</td></tr></tbody></table>
+<p>首次发现指本期纳入；历史 source 索引未见这些标题，不保证早期全文没有提及。检查了 HN 12/18 归档及 GitHub Trending。未将普通 Agent 包装或仓库热度作为新颖性证据。</p>
+<h2>浏览器技术</h2>
+<p>12/18 <a href="https://webkit.org/blog/18691/introducing-img-controls-for-spatial-photos-and-panoramas/">WebKit 技术文章</a>介绍 HTML 的 &lt;img controls&gt;：在 visionOS 27 为支持的空间照片和全景图提供原生沉浸式入口，其他平台无可见效果；需要非空 alt，沉浸式全景可选择 srcset 中最大资源。此前 visionOS 2.4 实验过，现默认开启并进入 HTML 标准。新颖性中，空间媒体兼容测试价值高，不当作新渲染算法。</p>
+<p><a href="https://github.com/LadybirdBrowser/ladybird/releases/tag/2026.51.0">Ladybird 2026.51.0</a> 12/16 发布、12/17 社区讨论，新增扩展安装、默认 Service Worker（持久缓存）与 DoH（域名系统 DNS 例外）。属于独立引擎能力补齐；MV3 仅 Service Worker 的后台扩展尚不支持，隐私窗口不运行扩展。建议用独立 WPT、扩展权限和 DNS 回退测试，非新标准。另检查 <a href="https://webkit.org/blog/18688/release-notes-for-safari-technology-preview-259/">STP 259</a>、<a href="https://groups.google.com/a/chromium.org/g/blink-dev">Blink Intent</a>，未核实其它重大内核新机制首发。</p>
+<h2>端侧 AI</h2>
+<p>12/18 <a href="https://tether.io/news/tether-introduces-qvac-grid-the-fastest-inference-engine-for-on-prem-ai/">QVAC Grid 官方公告</a>，<a href="https://github.com/tetherto/qvac-grid">源码</a>。与此前报道的 QVAC 桌面共享 Runtime 不同，这是由 SGLang 移植的 C++20/LibTorch 服务端，调度/批处理原生化、运行时编译置于独立进程、MTP 与目标共享 embedding 和 LM head。8 张 H100、DeepSeek-V4.1-Flash、16K 输入/1024 输出、64 并发时厂商报告 7568 tok/s（比 vLLM 高 24%），单用户 8 张 B300 为 509 tok/s（SGLang 195）。仓库另列 RTX 5090 与 DGX Spark 的 Qwen 支持。新颖性中，工程价值高；不能将全部性能归因于去 Python，暂无独立复测，不是手机 Runtime。已知仓库最后检查 <a href="https://github.com/ggml-org/llama.cpp/pulls">llama.cpp PR</a>，12/18 #35149 Adreno 矩阵 Attention 延续已报道方向，#35154 SWA KV 独立精度配置暂观察；LiteRT-LM commits 访问失败。</p>
+<h2>浏览器 × AI</h2>
+<p>建议从 ESPA 与 FlashProve 提炼独立的端云边界：本地保留用户上下文，按请求授权外发，远端返回可验证计算证明，再以真实网页证据和业务状态做独立验收。尚无证据证明两套系统已集成。PoC 可先测只读网页研究任务的外发字节数、任务成功率、上下文压缩前后引用准确率、验证器耗时及证明流量。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>可验证文献综述 Skill：从执行轨迹修订过程，并暴露保留集复用风险</h3>
+<p>12/18 arXiv 公告，<a href="https://arxiv.org/html/2612.29140v1">Verifiable Literature Surveys with an Agent Skill</a>。以固定引用账本约束文献元数据，SkillRefiner 分析 192 条 v1 执行轨迹，预先排除 30 个主题的轨迹。作者手工应用改进，不是完全自主进化。20 个 SurveyLens 保留主题上，v2 的大纲评分按主要 Judge 提升 1.45 分（95% CI 1.10–1.80），内容评分未变，交叉 Judge 的参考文献分数下降 0.40，因此未通过预登记验收。v3 在看过 v2 保留集结果后修复元数据，不能继续将该集合视作完全独立；每主题仅一次 v3 执行，标签本身也有误判。</p>
+<p>Observe：研究轨迹；Diagnose：SkillRefiner 归纳问题；Improve：人工修改 Skill；Verify：多 Judge、配对比较及预登记门禁；Learn：将经验写回 Skill。<strong>新颖性中，RRSI 价值高。</strong> 尚无完整自主闭环。迁移浏览器研究 Harness 时，可将可审计证据账本和跨 Judge 退化门禁分离，并为每轮晋级准备未接触的新确认集；不能以 Judge 评分替代真实引用或任务结果。建议比较仅分数反馈与完整轨迹反馈的等预算改进收益。</p>
+<h2>开源与论文</h2>
+<p>推荐精读：<a href="https://arxiv.org/html/2612.29160v1">ESPA（第 3–4 节及附录 C）</a>、<a href="https://arxiv.org/html/2612.29390v1">缓存失稳（第 3–5 节）</a>、<a href="https://www.anthropic.com/research/progress-on-flashprove">FlashProve 更新</a>、<a href="https://arxiv.org/html/2612.29140v1">Skill 轨迹修订（第 6 节）</a>、<a href="https://github.com/tetherto/qvac-grid">QVAC Grid</a>。按开放发现、官方与标准、社区及论文、已知仓库顺序检索；覆盖 Chrome、WebKit、Mozilla、Edge、Opera、Brave、W3C、WHATWG、TC39、GPUWeb 入口。未穷尽所有规范差分、网络媒体及新仓库，论文仅抽查；无独立构建、真机或性能复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>未来 Agent Runtime 的性能与可信性需要以整个会话而非单个请求为单位设计。</strong> ESPA 管理跨轮上下文，缓存失稳研究揭示会话工作集的正反馈风险，FlashProve 增加独立计算验证，而 Skill 修订实验说明验收数据一旦被用于改进，就不再是未见测试。建议优先研究 ESPA 和缓存准入控制，RRSI 则验证轨迹反馈是否比仅评分反馈更有效。</p>
+<p><a href="/browser-ai-daily/">返回日报归档</a></p>
