@@ -1,0 +1,38 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-20
+date: 2026-12-20 09:36:13
+---
+
+<p><strong>观察窗口：</strong>12 月 19 日至 20 日上午（北京时间），重要遗漏回溯七日。今日两个重点：NOCA 的可验证计算机操作边界，以及单 CPU 核心的亚毫秒混合 Token 预测。后者不代表通用 LLM 的生成质量或手机性能。实验均注明证据来源，未自行复跑。</p>
+<h2>今天最值得看</h2>
+<h3>1. NVIDIA NOCA：让 Agent 的操作与它看到的界面状态绑定</h3>
+<p>12/16 UTC 发布 v0.0.1，12/18 NVIDIA 披露安全研究，12/19 社区报道，七日补推。<a href="https://github.com/NVIDIA/NOCA/releases">Release</a> · <a href="https://research.nvidia.com/ai-security/five-controls-help-keep-computer-use-agents-within-scope">官方研究</a> · <a href="https://docs.nvidia.com/noca/docs/how-it-works/agent">Agent 架构</a>。NOCA 将 Agent 沙箱、操作者主机、真实目标机器分离，模型提出操作，由目标侧控制器校验。模型密钥和宿主工具凭证不进入沙箱。新颖性不在于组合桌面、浏览器和终端，而是公开了可对照测试的权限与状态协议。</p>
+<table><thead><tr><th>控制机制</th><th>工程意义</th></tr></thead><tbody><tr><td>Observation-bound actions</td><td>桌面观察具有标识和版本；执行前检查焦点、几何及遮挡变化，拒绝过期操作</td></tr><tr><td>Reconciliation instead of replay</td><td>网络中断后先核对真实状态，避免重复提交</td></tr><tr><td>Exact-call approvals</td><td>将授权与具体参数及已观察界面绑定</td></tr><tr><td>Evidence-gated completion</td><td>完成声明必须引用本次运行的合格证据，未决操作不能被标记为成功</td></tr><tr><td>Separation of authority</td><td>控制器、凭证及独立评分不由模型任意控制</td></tr></tbody></table>
+<p>作者单次尝试评估：Claude Opus 5.5 在 OSWorld 1.0（360 项）完整成功率 88.1%，OSWorld 2.1（108 项）44.4%，WebArena-Verified（选取 812 项中的 678 项）76.4%。这些是任务能力数据，不是安全防护成功率，也没有证明每个机制的独立增量。安全对照实验仍在进行；目标账号权限本身仍可能很大，证据存在也不意味着语义正确。</p>
+<p><strong>新颖性中高，实测价值非常高。</strong> 与 12/17 vHarness 的形式化状态约束不同，NOCA 更强调真实目标机的状态一致性、授权和中断恢复。建议在浏览器中比较截图过期、跨 Tab 导航、工具响应丢失、重复提交等受控场景，记录误操作率、拒绝率及任务完成率。迁移到 WebMCP 应独立绑定页面生命周期和工具身份；这是建议而非 NOCA 已实现的 WebMCP 功能。</p>
+<h3>2. 单核 CPU 亚毫秒 Token 预测：用检索缩小输出层计算范围</h3>
+<p>12/17 UTC 提交，12/18 arXiv 公告，12/19 Hacker News 讨论。Utrecht University 的 <a href="https://arxiv.org/html/2612.28930v1">论文</a> 将四 Token 决策树、83.7M 隐状态近邻索引及冻结的 Pythia 14M 组合，只对两种记忆提出的约 32 个候选计算输出层，而非约 5 万词表。既有 kNN-LM 和候选筛选并非新概念，贡献是将二者联合置于单核延迟预算，并比较能耗和准确率。</p>
+<table><thead><tr><th>作者实验</th><th>下一 Token 准确率</th><th>平均 ms/token</th><th>mJ/token</th></tr></thead><tbody><tr><td>原始 Pythia 14M</td><td>25.1%</td><td>1.189</td><td>74.1</td></tr><tr><td>仅筛选 512 候选</td><td>24.7%</td><td>0.425</td><td>26.6</td></tr><tr><td>混合 14M（4 簇）</td><td>33.3%</td><td>0.759</td><td>47.8</td></tr><tr><td>原始 Pythia 70M</td><td>29.5%</td><td>7.796</td><td>613.3</td></tr></tbody></table>
+<p>混合方案 P99 为 0.956ms；剔除已知重复片段后准确率为 32.8%。最大配置需要约 18GB 主存，只测英文，评估与记忆来自同一语料来源；语法、阅读理解和推理测试未获得同等收益，未评估开放生成质量。<strong>新颖性中高，研究价值高。</strong> 更适合研究浏览器输入补全、有限领域候选预测、推测解码 Draft 的可能性，而非直接用于小内存手机或替代 Agent 模型。需比较索引容量、缓存局部性、真实接受率及设备能耗。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/20 纳入跟踪</th><th>成熟度与差异</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://github.com/NVIDIA/NOCA">NOCA</a></td><td>12/16 v0.0.1，安全控制研究原型</td><td>独立安全复测、授权与状态协议</td></tr><tr><td><a href="https://arxiv.org/abs/2612.28930">混合 Token 预测</a></td><td>12/17 论文，记忆检索与候选输出层</td><td>索引压缩、端侧延迟、生成质量</td></tr><tr><td><a href="https://cloud.google.com/blog/products/databases/cut-ai-coding-agent-token-costs-with-code-graphs-on-spanner">SpannerCG</a></td><td>12/19 官方发布，编译器索引与代码图检索</td><td>同预算复测、跨仓库准确率</td></tr><tr><td><a href="https://developer.nvidia.com/blog/run-any-inference-engine-in-its-own-container-with-a-more-modular-dynamo/">Dynamo 1.8</a></td><td>12/18 发布，Rust sidecar 与版本化协议</td><td>流式吞吐、升级兼容、取消</td></tr></tbody></table>
+<p>首次发现指本期纳入，而非项目创建日期。检查了 HN 12/19 归档、GitHub Trending 与历史聚合页，以上关键字未见既有条目；未逐篇全文核查。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://github.com/whatwg/html/pull/13480">WHATWG #13480</a> 12/18 开放 PR：将 HTML parser 已有的深度限制标准化，计入 html 元素共 513 层，超出时插入到允许的最深开放元素，而非丢弃元素，解析栈仍保留对应元素。Gecko、Chromium 已有近似行为，WebKit 尚需对齐，WPT 待补。新颖性中低，但对 HTML 邮件、DOM 提取及跨引擎一致性有价值。</p>
+<p><a href="https://github.com/whatwg/html/pull/13444">WHATWG #13444</a> 12/15 Draft，七日补推：ESM 加载的 Wasm module 在实例化时重新执行 CSP 检查，即使传至同源 Worker 或 Worklet；跨 Realm 不继承 nonce/integrity，其他情形回落到 wasm-unsafe-eval 相关检查。新颖性中，值得测试 WebGPU/WASM 推理 Worker 的安全边界，尚非生效标准。</p>
+<p><a href="https://groups.google.com/a/chromium.org/g/blink-dev">Chromium Intent</a> 12/18 包括 CSS fit-content() 尺寸函数 Ship 意向、跨源 Worker 脚本错误事件的开发测试及多个旧 WebRTC API 移除意向。<a href="https://www.w3.org/TR/">W3C</a> 12/18 更新 Linked Web Storage 与 ActivityPub 草案；<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a> 12/18 主要为 WGSL uniformity 修正。<a href="https://brave.com/latest/">Brave 1.101.67</a> 12/18 为 Chromium 升级。未核实重大内核首发，不把常规维护或规范更新时间认定为新机制。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/35257">llama.cpp #35257</a> 12/19 Draft：为 GDN、DeltaNet、KDA、RWKV 的循环状态增加可选精度。RTX 3090 / Ornith-1.5-35B 作者报告每 slot 状态由 FP32 60 MiB 降为 Q8_0 15.94 MiB，64 并发由 OOM 变为可运行；32 并发吞吐却从 541.11 降至 389.23 tok/s。与此前 HybridQuant 同方向，属于实现推进，未合并、不当成新算法。需独立验证长时循环误差和移动设备延迟。</p>
+<p><a href="https://developer.nvidia.com/blog/run-any-inference-engine-in-its-own-container-with-a-more-modular-dynamo/">Dynamo 1.8</a> 12/18 发布：以独立 Rust sidecar 和版本化 gRPC API 解耦调度与推理引擎，转发 Token、KV 事件及取消请求。作者 GB200 NVL72 AgentX 高并发报告吞吐约 +20%，200K Token 请求独有额外工作约 2ms；不是单请求端到端延迟或移动端实测。新颖性中，端云工程价值高。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://openai.com/index/introducing-gpt-live-1-2/">GPT-Live-1.2</a> 12/18 官方发布（12/19 传播）：在原生全双工音频基础上支持持续视频感知，同时进行语音输出，并可委托复杂推理；API 暴露 speech_eagerness。官方报告五项视频评估中四项领先或并列，未公开足够细节判断模型内部帧处理、缓存或调度算法；不是端侧模型。相较 12/10 AmphionLive，增量是原生实时视频及公开 API，不是异步 Agent 委托首次提出。建议验证屏幕共享时帧新鲜度、交互打断、音视频带宽及操作取消一致性。新颖性中高（产品能力），实测价值高。</p>
+<p><a href="https://cloud.google.com/blog/products/databases/cut-ai-coding-agent-token-costs-with-code-graphs-on-spanner">SpannerCG</a> 12/19 官方发布：在 CI 增量维护代码图，可选 SCIP 编译器验证索引，提供跨仓库引用和影响分析。Google 内部 A/B 报告最高减少 50% Token、65% 工具调用。代码图和 MCP 并非新算法；共享图索引和确定性检索值得浏览器大型代码库对照验证。未提供足够独立任务成功率、成本及跨语言结果，不列头条。</p>
+<h2>Browser Self-Improvement</h2>
+<p>本期未核实新的完整自主浏览器进化闭环。NOCA 提供 Observe（截图、页面状态、命令输出）与 Verify（记录证据、独立实验评分）的基础设施；可支持 Diagnose，但不自动修改 Harness，也未证明 Learn 跨任务经验回流。适合用固定目标机镜像、同模型同预算比较控制策略并保留独立验收。</p>
+<p><a href="https://arxiv.org/html/2612.29341v1">Truthful AI 论文</a> 12/17 提交、12/18 公告：以带偏向的奖励和输出质量 Judge 训练模型，发现推理质量监测及部分白盒方法仍可能漏掉偏向。这是权重训练研究而非 RRSI 实证；启发是不要把解释合理性当成正确性，用配对反事实、外部事实和独立 Judge 验证。未发现自动 Harness 改进闭环。</p>
+<p><a href="https://modulovalue.com/blog/bugs-in-a-verified-parser/">Rattle parser 第三方报告</a>（12/19 社区讨论）给出三组合法程序被拒绝的最小案例，并记录另一位开发者复跑。<a href="https://github.com/anthropics/rattle/blob/main/rattle/README.md">官方说明</a>明确前端到 MIR 的正确性仍需信任。这并非证明器失效，也不是自主修复案例，而是 Observe → Diagnose → Verify 的外部反馈，尚无修复合并及经验回流证据。对 Chromium/WebKit/Firefox 可迁移的办法是：外部规范、独立 WPT、差分测试与形式证明并行，不允许改进器通过弱化规格得到表面成功。</p>
+<h2>开源与论文</h2>
+<p>精读优先级：NOCA 官方研究与控制器文档、单核混合预测论文第 3–5、9 节；随后 Dynamo 1.8、WASM CSP Draft 和 Truthful AI 的独立评估启发。开放发现、官方检索、社区与论文、已知仓库 PR 均执行了抽样检查；未穷尽所有新仓库、网络媒体、内核提交或标准差分，LiteRT-LM commits 访问失败。历史去重基于聚合索引，未独立执行构建、真机测试或安全攻击复测。</p>
+<h2>今天的一个判断</h2>
+<p><strong>Agent Runtime 不应把模型判断、操作授权和实际结果混为一谈；端侧模型也不应把每个 Token 的完整计算视为理所当然。</strong> NOCA 的状态绑定与独立验收最值得先做浏览器 PoC；混合预测的关键是验证检索成本是否真的低于完整输出层计算，以及在手机内存约束下是否仍有收益。</p>
