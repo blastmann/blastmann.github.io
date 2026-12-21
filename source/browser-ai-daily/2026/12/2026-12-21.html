@@ -1,0 +1,41 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-21
+date: 2026-12-21 09:17:35
+---
+
+<p><strong>观察窗口：</strong>12 月 20 日至 21 日上午（北京时间），重要遗漏回溯七日。周末没有核实达到头条门槛的浏览器内核首发。两个重点均为七日补推：DuplexKV 的全双工会话缓存机制与 Lampas 的公网流水线推理。作者实验与独立验证分开标注。</p>
+<h2>今天最值得看</h2>
+<h3>1. DuplexKV：全双工语音的内存必须按会话时长治理</h3>
+<p>12/17 UTC 提交、12/18 arXiv 公告；KAIST 与 Kakao，作者注明 ICLR 2027 接收。<a href="https://arxiv.org/html/2612.29415v1">论文</a> · <a href="https://github.com/jungwon-choi/DuplexKV">代码</a>。全双工模型即使在静默时也持续写入缓存，MiniCPM-o 4.5 与 Raon-SpeechChat 每秒至少增加 13 和 25 个缓存 Token。传统滑动窗口按时间丢弃历史，却可能丢失用户语义或话轮控制状态。两种模型的音频与文本组织不同，不能统一按音频 Token 类型删除。</p>
+<p>DuplexKV 将最后一层的 Token 表示映射为保留分数，以不到 1 万新增参数的门控器结合注意力和近因信息，在固定每 KV head 的预算内逐步淘汰；训练中模拟不可逆淘汰。JET 再用实际生成回复的 Judge 反馈调整门控器，而非只依赖固定答案的预测损失。这不是免训练算法。</p>
+<table><thead><tr><th>20 分钟 H200 会话（作者实验）</th><th>完整 KV：相对第 1 分钟显存增量</th><th>固定预算 M=64</th></tr></thead><tbody><tr><td>Raon-SpeechChat</td><td>10.3 GB</td><td>最多 0.042 GB（有界策略）</td></tr><tr><td>MiniCPM-o 4.5</td><td>3.5 GB</td><td>最多 0.042 GB（有界策略）</td></tr></tbody></table>
+<p>完整缓存的 Raon 在第 10 分钟起中位单步延迟超过 80ms 帧预算。其他有界策略也能控制内存，DuplexKV 的差异在于保留内容质量：200 个打断案例、Raon 每 head 32 Token 预算下，R-KV 接管率 59%、回复评分 3.78；DuplexKV+JET 为 98%、3.90；完整 KV 为 94%、4.01。评分仅统计实际接管的案例，不能孤立比较。作者另用录制对话验证最长 24 分钟的历史，非 24 分钟完全自主实时生成质量测试。</p>
+<p><strong>新颖性高，研究及实测价值非常高。</strong> 对实时浏览器语音助手，建议将连续静默、用户打断、纠正旧事实、长会话记忆与实时帧延迟放在同一实验中。现有训练使用合成语音，部分质量评估依赖 Judge，未复现手机能耗或视频全双工，也不是 GPT-Live 内部实现披露。</p>
+<h3>2. Lampas：公网也能承载万亿参数模型的流水线推理</h3>
+<p>12/16 UTC 仓库创建及作者公开传播，12/18–19 二次报道，七日补推。<a href="https://pluralis.ai/blog/decentralized-serving-of-1t-models/">Pluralis Research 原始技术报告</a> · <a href="https://github.com/PluralisResearch/lampas">Apache-2.0 源码</a>。相比早期 Petals，作者将跨公网模型分层与网络感知选址、推测解码、分块 Prefill 和激活压缩联合设计，目的是让每次跨网络传输提交多个 Token，并缩小层间数据量。</p>
+<p>ARC 不是常规权重量化：先用 Token embedding 预测激活基准值，再将残差投影到校准后的特征基、量化并用 ANS 熵编码；接收端重建激活。作者报告 Prefill 载荷缩小 13.8 倍，四项评估的分数变化不超过 1 个百分点。模拟 100 Mbit/s 链路的 8K 输入实验由 40.4s 降至 8.8s；不能把这一收益当成真实公网 Decode 已实现的压缩。</p>
+<table><thead><tr><th>真实公网作者测试</th><th>RTX PRO 6000 数量 / 国家数</th><th>单路 Decode 中位数</th><th>1024 Token TTFT 中位数</th></tr></thead><tbody><tr><td>DeepSeek V4 Pro 1.6T</td><td>11 / 7</td><td>17.8 tok/s</td><td>5.42s</td></tr><tr><td>MiMo 1.02T</td><td>8 / 4</td><td>26.6 tok/s</td><td>1.95s</td></tr><tr><td>V4 Flash 284B</td><td>3 / 1</td><td>76.4 tok/s</td><td>0.72s</td></tr></tbody></table>
+<p>每次只处理一个无缓存请求；120 条生成测试提示词覆盖四类任务。V4 Pro 的 8K 输入 TTFT 中位数 34.57s、P95 42.64s，受最慢链路约束。现阶段 Decode 尚未实现 ARC 压缩，多用户调度、家宽 NAT、节点退出恢复及隐私保护均未解决。与 ESPA 的单设备超内存卸载不同，这里是模型层跨节点执行，不是手机本地推理。</p>
+<p><strong>新颖性高，网络与端云协同研究价值高。</strong> 建议先做受控局域网/弱网多节点实验，测每跳 RTT、激活字节量、TTFT P95、节点退出后的状态恢复，以及量化对真实任务的影响。不得将隐藏激活当作加密或匿名化。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/21 纳入</th><th>日期、差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://github.com/jungwon-choi/DuplexKV">DuplexKV</a></td><td>12/18 论文公告；全双工有界缓存，研究代码</td><td>端侧长会话、打断和话轮时序</td></tr><tr><td><a href="https://github.com/PluralisResearch/lampas">Lampas</a></td><td>12/16 UTC 开源；公网分层与激活压缩</td><td>多用户、Decode 压缩、故障恢复</td></tr><tr><td><a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview">Mistral 5 Nano</a></td><td>12/17 Preview；混合注意力与并行专家</td><td>本地 Runtime 和能耗</td></tr><tr><td><a href="https://arxiv.org/abs/2612.29005">SubtleLens</a></td><td>12/18 论文公告；指引与检测器共同进化</td><td>跨任务、等预算及独立验收</td></tr></tbody></table>
+<p>首次发现指本期纳入跟踪。检查了 <a href="https://news.ycombinator.com/front?day=2026-12-20">HN 12/20 归档</a>、<a href="https://github.com/trending">GitHub Trending</a> 与 source 聚合页；未将普通浏览器 UI、登录交接或新仓库热度当作新机制。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://github.com/whatwg/html/pull/13479">WHATWG #13479</a> 12/18 开放 PR，12/20 有相关 MDN 文档讨论：提案要求脚本 URL 导航同时受来源文档的 sandbox 脚本权限约束，而非只检查目标文档。相关 <a href="https://github.com/web-platform-tests/wpt/pull/66903">WPT #66903</a> 仍开放。属于隔离边界修正，不是全新沙箱算法；对 WebView、Agent 工具隔离和跨窗口授权有价值，建议使用无副作用的差分测试确认各引擎行为。</p>
+<p>检查 Chromium Intent、Chrome、WebKit、Mozilla、Edge、Opera、Brave 官方入口及 W3C、WHATWG、TC39、GPUWeb 列表，未核实过去24小时达到头条门槛的重大新机制。WHATWG 12/19 最新开放条目为编辑性变更；GPUWeb 12/18 的 uniformity 修正及此前 WebRTC 移除意向不重复报道。未穷尽标准差分。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://mistral.ai/news/mistral-5/">Mistral 5 Nano/Flash</a> 12/17 发布；12/18 <a href="https://sebastianraschka.com/blog/2026/mistral-5-architecture-notes.html">Sebastian Raschka 架构分析和独立 DGX Spark 实测</a>、12/20 社区讨论。Nano 总参数 95.2B、激活 6.7B，40 个 decoder block 中 32 个采用 Gated DeltaProduct（每 Token 多次状态更新）、8 个采用稀疏 MQA；Shortcut Latent MoE 使多数路由专家可以与 Attention 并行，仍需保留可能被选中的历史 KV。独立测试使用不同 llama.cpp 构建、8K context、FP16 KV、无推测解码：Nano 512-token 输入后生成 22.2 tok/s、峰值 RAM 增量 56.2 GiB；Qwen4-35B-A3B SSD n-gram 方案 54.7 tok/s、21.8 GiB。Nano 单次暖运行，非同模型算子消融。设置 1M context 时峰值增量 77.5 GiB，但没有实际输入百万 Token。</p>
+<p><strong>新颖性中高，桌面设备研究价值高。</strong> 应评估并行算子能否真正重叠、循环状态与稀疏 KV 的实际成本；不能把活跃参数数量视为内存占用，也不能把单卡服务器 GPU 等同手机。模型使用专门开放权重许可。<a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview">模型卡</a>。</p>
+<p>已知 Runtime：<a href="https://github.com/ggml-org/llama.cpp/pulls">llama.cpp PR 列表</a> 12/20 以常规修复为主；循环状态量化此前已报道，不重复。LiteRT-LM commits 页面访问失败，未确认新的实现突破。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.28729v1">Duplex-Qwen3-4B</a> 12/17 提交、12/18 公告：使用 80ms 共享时间轴上的双通道文本 Token，分离是否发言与发言内容预测；两角色自对话演示可同时收发。注意它处理词而不是原生声学信号，80ms 是模型时间步并非用户端完整延迟，主要依赖合成数据和自对话评估。新颖性中、原型研究价值高，暂不列头条。可以用于比较实时语音系统的轮次控制与语音编解码耦合，但并非已落地的全双工音频模型。</p>
+<h2>Browser Self-Improvement</h2>
+<p><a href="https://arxiv.org/html/2612.29005v1">SubtleLens</a> 12/17 提交、12/18 公告。研究者固定多模态感知工具底座，允许编辑器共同修改 Markdown 指引与 Python 检测器；两轮分别使用 21 个对话作为进化数据，17 个验证对话只返回聚合分数，103 个测试对话（192 个标注变化）不回传反馈。并提供三 Judge、隐藏参与者自述与盲法人工复核。</p>
+<table><thead><tr><th>103 对话测试集，归因一致性指标 S（作者实验）</th><th>原始</th><th>无轨迹一次生成</th><th>两阶段轨迹进化</th></tr></thead><tbody><tr><td>GPT-6 Luna</td><td>14.6%</td><td>26.9%</td><td>34.9%</td></tr><tr><td>GLM-5.3 Flash（冻结迁移）</td><td>28.8%</td><td>35.6%</td><td>41.3%</td></tr></tbody></table>
+<p>人工盲审覆盖 160 个输出，部分对照的人工归因评分从 37.2% 升至 52.2%。此为论文内部独立标注复核，不是外部研究团队复现；人类主观自述不是客观心理真值。单次生成与迭代不保证相同改进预算，不能将全部增量归因于递归搜索。</p>
+<p>闭环：Observe（执行轨迹）→ Diagnose（失败判定）→ Improve（指引与检测器共同修改）→ Verify（隔离验证集及冻结测试）→ Learn（冻结工具与指引迁移）。尚无改进器自身递归提升证据，亦非浏览器生产闭环。新颖性中高，RRSI 价值高。迁移建议：对 Chromium/WebKit/Firefox Trace 诊断比较仅指引、仅确定性工具、联合进化、等预算独立生成四组，用已知回归根因和不同引擎的独立确认集验收。</p>
+<h2>开源与论文</h2>
+<p>推荐精读：DuplexKV 第 3–5 节（缓存淘汰与话轮行为）、Lampas 第 3–5 节（激活压缩和真实链路）、Mistral 5 架构与独立实测、SubtleLens 第 4–5 节和附录 D（隔离、一次生成对照、跨模型迁移）。本期四轮检索为抽样覆盖；arXiv recent 仅检查部分列表，历史去重以聚合页为主，没有逐篇全文核查。未独立构建或运行模型、代码、真机性能与安全测试。</p>
+<h2>今天的一个判断</h2>
+<p><strong>实时 AI 的资源预算不能只用模型参数或单次请求 Token 衡量。</strong> 全双工语音应按会话时间、缓存保留质量与实时帧预算治理；跨节点推理则需要同时治理计算、带宽及链路尾延迟。建议先实测 20 分钟语音会话和受控弱网流水线，再决定是否投入端云协同 Runtime。RRSI 优先借鉴 SubtleLens 的固定底座、可编辑工具与冻结迁移验证，不需要训练模型权重。</p>
