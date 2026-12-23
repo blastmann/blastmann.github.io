@@ -1,0 +1,33 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-23
+date: 2026-12-23 09:21:16
+---
+
+<p><strong>观察窗口：</strong>12/22–12/23 上午（北京时间），重要遗漏回溯七日。本期重点是 AgentENV 的执行环境状态弹性与 ZipBack 的无损 KV 写回缓存。另关注 WebGPU ASTC HDR 规范提案、StrideKV、AMD TLX、SPAR 实时语音检索，以及验证循环的收益与损害。没有核实重大浏览器内核首发。</p>
+<h2>今天最值得看</h2>
+<h3>1. AgentENV：将 Agent 的逻辑状态与物理运行资源分离</h3>
+<p>12/21 UTC 提交，12/22 arXiv 公告。<a href="https://arxiv.org/html/2612.35218v1">原始论文</a>。Moonshot AI 与清华团队研究长时间保留状态、间歇执行的 Agent 工作负载。基于 Firecracker microVM，把磁盘和内存表示为增量层；共享不可变层，快照只保存变化，启动及恢复时按需拉取页面与磁盘块，空闲期释放资源。与此前报道的 TimeTravelContainer（容器分叉）及 GCPU（GPU 执行）不同，核心是跨节点状态保存、按需恢复和内存回收的联合设计。快照本地捕获可先返回，远端持久化尚未完成，不能混为一谈。</p>
+<table><thead><tr><th>作者实验：128 GiB 平台内存预算</th><th>结果</th></tr></thead><tbody><tr><td>峰值 rollout 吞吐</td><td>112 次/小时，相比 E2B 8.2 倍、Cube 42 倍、Docker 高 3.4%</td></tr><tr><td>并发 rollout</td><td>118，约为 E2B 的 7.4 倍</td></tr><tr><td>并发增加时中位启动耗时</td><td>0.59–1.90 秒（16–118 并发）</td></tr><tr><td>中位快照耗时</td><td>1.33–1.42 秒</td></tr></tbody></table>
+<p>使用 DeepSWE/Terminal-Bench 真实轨迹回放和官方 verifier，每 20 步快照；两台服务器、10Gbps 网络，注入 50ms 存储 RTT。作者报告已用于数千万次训练 rollout，但不是独立生产审计；Docker 对照仅文件系统快照，不等价于完整 VM 状态。新颖性高，研究价值非常高。建议将同一浏览器任务分支为多个候选 Harness，比较完整快照、按需恢复与普通重建的单位成功任务成本、P95 恢复延迟、状态一致性及网络流量；远端网站状态不能随本地 VM 一起回滚。</p>
+<h3>2. ZipBack：KV 缓存写回与无损压缩联合设计</h3>
+<p>12/21 UTC 提交，12/22 公告。<a href="https://arxiv.org/html/2612.34404v1">原始论文</a>。多轮 Agent 的 GPU KV 溢出至 CPU 主存时，写直达会在两级缓存中重复存储活跃前缀；写回只在驱逐时转移。ZipBack 在 GPU 驱逐时压缩 BF16 KV，读取时并行解压，固定大小槽位容纳常见压缩块，超长块存入备用池。与量化不同，作者检查恢复后的 KV 逐位一致；与此前 Prefix-Cache Thrashing 不同，这是增加有效缓存容量而不是会话准入控制。</p>
+<table><thead><tr><th>双 RTX A5000、Qwen3-14B AWQ、18 GiB 主存 KV、16 会话</th><th>平均 TTFT</th><th>缓存命中率</th></tr></thead><tbody><tr><td>Write-through</td><td>35.9s</td><td>36%</td></tr><tr><td>Write-back</td><td>7.9s</td><td>92%</td></tr><tr><td>ZipBack</td><td>4.8s</td><td>97%</td></tr></tbody></table>
+<p>有效主存容量约 1.4 倍；达到作者定义的 95% SLO（TTFT ≤30s、TPOT ≤100ms）时，16–28 并发所需主存为写直达的约 1/2 至 1/2.9。缓存充分时，压缩吞吐优势仅 0.1–2.7%（相对写回，12–28 会话）。实验为 SWE-bench Agent 轨迹回放、SGLang HiCache，非手机实测。新颖性中高，实测价值高；独立 GPU 与 Apple 统一内存的成本模型不同，建议比较缓存命中、传输字节、解压耗时、能耗与 P95，不把峰值加速当普遍收益。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/23 首次纳入</th><th>日期与技术差异</th><th>成熟度与跟踪信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.35218">AgentENV</a></td><td>12/22 公告，增量 VM 状态与资源弹性</td><td>作者报告生产部署；公开实现、浏览器快照迁移</td></tr><tr><td><a href="https://arxiv.org/abs/2612.34404">ZipBack</a></td><td>12/22 公告，无损 KV 写回</td><td>论文原型；跨硬件、独立复测</td></tr><tr><td><a href="https://github.com/iPPLab/StrideKV">StrideKV</a></td><td>12/22 公告，批次共享 KV 检索时钟</td><td>论文列出代码；代码可用性未实测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.35317">SPAR</a></td><td>12/22 公告，语音检索等待策略</td><td>研究原型；真实语音与多工具测试</td></tr></tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-22">HN 12/22</a>、<a href="https://github.com/trending">GitHub Trending</a> 和历史聚合页，首次纳入不等于仓库创建。上述关键词在历史索引未出现，未逐篇全文去重。没有核实达到头条门槛的新仓库首发。</p>
+<h2>浏览器技术</h2>
+<p>WebGPU <a href="https://github.com/gpuweb/gpuweb/pull/11154">#11154</a>（12/23，开放 PR）：提议暴露 texture-compression-astc-hdr 与格式枚举，把已有 Apple、Mali、Adreno 等硬件的 ASTC HDR 支持纳入 WebGPU 能力探测。可用于 HDR 纹理存储与传输；并非新压缩算法，CTS 和浏览器实现待确认。新颖性中，研究价值高，建议比较 HDR 纹理质量、GPU 内存与回退路径。12/22 InfoQ 再报道的 HTML-in-Canvas 已于 <a href="https://developer.chrome.com/blog/html-in-canvas">10/26 官方披露</a>，11/13 日报已报道，剔除重复。Chrome/WebKit/Firefox/Edge/Opera/Brave、Chromium Intent、WHATWG/TC39/GPUWeb 抽样检索未核实其他达到头条门槛的当日新架构。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://arxiv.org/html/2612.35527v1">StrideKV</a>（12/21 提交，12/22 公告）：每个 batch 使用同一固定间隔检索 KV，避免不同会话各自刷新导致整个 batch 同步等待。作者 A100 实验中，stride=2 相对 ShadowKV 在 60K–244K 上下文吞吐提高 34.4–66.0%；RULER、LongBench v2 平均准确率差距分别在 0.60、0.34 个百分点内。这是稀疏近似，非无损。新颖性中高，值得研究多会话场景，不能直接外推单会话手机。</p>
+<p><a href="https://www.amd.com/en/developer/resources/technical-articles/2026/tlx-on-amd-instinct-gpus.html">AMD TLX</a>（12/22 官方披露）：Triton 中显式控制 LDS 异步搬运、寄存器类别及 wave 调度；MI350 已覆盖 21 类算子。HSTU 变长推荐注意力通过 persistent stream-K 分配工作，作者相对 AITER CK 的 7 个形状快 1.29–1.73 倍。厂商算子测试，非推荐全链路或端侧结果；值得研究调度和硬件特化，不认定为 TLX 首次发布。</p>
+<p>llama.cpp <a href="https://github.com/ggml-org/llama.cpp/pull/35589">#35589</a>（12/22 开放 PR）：Adreno 850 OpenCL 将 IQ 专家权重反量化成 FP16 tile 用于 cooperative matrix，贡献者测 IQ MoE GEMM 加速 1.7–2.5 倍（不同格式/形状），另保留 FP32 fallback，后端测试通过；非整模型收益，属于此前硬件特化路线的延续。LiteRT-LM commits 页面访问失败。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.35317v1">SPAR</a>（12/21 提交，12/22 公告）：用户说话时提前发检索请求，同时生成草稿及可信判断；仅在必要时等待检索。TriviaQA、Wikipedia 两组分别 34.2% 和 19.2% 的问题无需等待；模拟 3 秒搜索延迟时，相比问完才检索的基线平均 TTFT 下降 1.153s、0.796s。回答准确率 64.6%、58.9%，与始终检索基线差异不显著。限制为合成语音、单跳问题、虚拟时钟及 oracle 端点检测；需要 LoRA 训练，非直接可用的全双工 Runtime。新颖性中高，实测价值高；建议测真实 Web 搜索 P95、错误提前回答率、打断取消和无用检索请求数，时效性问题不得仅靠模型置信度跳过检索。</p>
+<h2>Browser Self-Improvement</h2>
+<p><a href="https://arxiv.org/html/2612.35337v1">Verification Loops in Agentic Workflows</a>（12/22 公告）：将修复错误的概率和破坏正确输出的概率同时纳入验收循环模型。令当前正确率 x，p 为修复概率、q 为破坏概率、a 为接受正确修复的概率、b 为误接受破坏的概率，则每轮净收益为 (1−x)pa−xqb；固定转移率等假设下长期正确率为 pa/(pa+qb)。局部改善并不总能传递到最终节点，尤其下游依赖或任务类型不同。作者同一起始轨迹的人工故障注入中，units-sign 组修复 7/7 错误，却破坏 9/112 正确中间结果；最终正确任务从 7/8 降至 6/8。另 29 个简单生成任务三种策略均正确，逐步验收 182202 Token vs 单次 50014 Token。小样本、有天花板效应，预算未匹配，不能外推真实浏览器。闭环：Observe 已知正误输出，Diagnose 统计修复与损害，Improve 人工选择检查位置，Verify 独立标注及注入实验，Learn 尚无自动回流。新颖性中高，RRSI 研究价值高：用固定轨迹与真实根因分别校准修复率、破坏率、误接受率，等预算比较无检查、末端检查与选择性检查；冻结最终确认集。未发现新的完整自主浏览器闭环。另 <a href="https://arxiv.org/html/2612.35479v1">R³</a> 涉及模型权重编辑，不纳入免训练 Harness 进化头条。</p>
+<h2>开源与论文</h2>
+<p>优先精读 <a href="https://arxiv.org/html/2612.35218v1">AgentENV</a>（状态弹性）、<a href="https://arxiv.org/html/2612.34404v1">ZipBack</a>（无损缓存）、<a href="https://arxiv.org/html/2612.35317v1">SPAR</a>（实时检索）、<a href="https://arxiv.org/html/2612.35337v1">Verification Loops</a>（验收代价）。四轮检索为抽样覆盖，网络媒体、标准差分、全部新仓库及论文未穷尽；未独立构建源码或真机复测。证据主要是论文作者与厂商报告。</p>
+<h2>今天的一个判断</h2>
+<p>Agent 的状态不应与执行资源永久绑定。AgentENV 解耦环境状态与 CPU/内存，ZipBack 解耦活跃 KV 与主存副本，StrideKV 减少缓存搬运；SPAR 则把检索等待移出部分响应关键路径。建议以每个成功任务消耗的 CPU/GPU 时间、内存时间积、网络字节、P95 延迟和验收成本为指标，而不是单独优化 Token 吞吐。</p>
