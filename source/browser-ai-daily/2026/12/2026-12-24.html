@@ -1,0 +1,36 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-24
+date: 2026-12-24 09:38:57
+---
+
+<p><strong>观察窗口：</strong>12/23–12/24 上午（北京时间），重要遗漏回溯七日。重点为 Inferrax 有界专家驻留、AttuneKV 接收端感知的多 Agent 缓存交接。另跟踪 Chromium WebMCP 发布意向、Rust 媒体解复用迁移、TalksMedia 真实页面验证，以及 Lightspeed 与 Assay 的确定性性能验收。没有核实全新浏览器内核架构首发。</p>
+<h2>今天最值得看</h2>
+<h3>1. Inferrax：用受限专家缓存运行超过统一内存容量的模型</h3>
+<p>12/22 23:17 UTC 创建仓库，12/23 Show HN 公开传播；<a href="https://github.com/erfanzar/inferrax">MIT 源码</a>、<a href="https://github.com/erfanzar/inferrax/blob/main/BENCHMARKS.md">基准方法</a>。Rust/Metal 4.1 独立推理实现，读取 MLX SafeTensors；先计算精确专家路由，再将缺失专家从存储读入有固定上限的 GPU 缓存，重叠 I/O 与共享层计算。分段 LRU 抵御一次性扫描污染，M5 NAX 算子与 MTP/DFlash2 推测解码共同优化。相对 12/19 ESPA，这不是新卸载理论，而是 Apple Silicon 上可研究的具体实现。</p>
+<table><thead><tr><th>Mistral 5 95B-A7B，作者 M5 Max 64 GiB 暖运行</th><th>Decode</th><th>峰值物理内存</th><th>TTFT</th></tr></thead><tbody><tr><td>MLX/omlx 全量加载</td><td>58.8 tok/s</td><td>42.62 GiB</td><td>72–82 ms</td></tr><tr><td>Inferrax 12 GiB 专家预算</td><td>25.5 tok/s</td><td>16.08 GiB</td><td>572 ms</td></tr><tr><td>Inferrax 16 GiB 专家预算</td><td>52.8 tok/s</td><td>20.32 GiB</td><td>253 ms</td></tr><tr><td>Inferrax 19 GiB 专家预算</td><td>91.1 tok/s</td><td>23.19 GiB</td><td>166 ms</td></tr></tbody></table>
+<p>128 输出 Token，贪婪解码，Inferrax 组采用 MXFP4 和 MTP，非严格同精度、同解码策略比较。作者另报 MXFP4 相对原生精度 Top-1 一致率 86.5%（245 步），因此不能声称完全无损。仅 macOS Apple Silicon，文本 Runtime，未独立实测 M5 Pro 或手机。新颖性中高（工程实现），值得实测高：固定精度及解码方式比较冷启动、专家命中、SSD 读取、峰值物理内存、长任务 P95、Swap 与功耗。</p>
+<h3>2. AttuneKV：跨 Agent 传递 KV 时，由接收方决定哪些状态需要重算</h3>
+<p>12/22 UTC 提交，12/23 arXiv 公告；<a href="https://arxiv.org/html/2612.37607v1">论文</a>、<a href="https://github.com/hungchun0201/attunekv-release">代码</a>。同模型多 Agent 交换文本时，发送方 KV 依赖自己的历史与角色，直接复用可能破坏接收方语义。AttuneKV 先执行一个接收端后缀 Token，通过注意力为重算位置排序，通过移除条目造成的注意力输出变化为保留位置排序；随后局部重算、压缩缓存并重建完整后缀。重算预算与保留预算独立，默认名义比例 10% 和 50%，实际保留量可能更高。与 CacheBlend、RelayCaching 相比，不必先扫描全部传入消息位置来决定重算；与 ZipBack 不同，这是跨上下文近似复用，而非无损压缩。</p>
+<table><thead><tr><th>作者 H100，12,288 传入 Token</th><th>接收端 TTFT</th></tr></thead><tbody><tr><td>完整 Prefill</td><td>484.3 ms</td></tr><tr><td>RelayCaching</td><td>240.6 ms</td></tr><tr><td>CacheBlend</td><td>186.3 ms</td></tr><tr><td>AttuneKV</td><td>165.9 ms</td></tr></tbody></table>
+<p>传入消息 KV 从 1.50 GiB 降至 0.75 GiB；约 10K 长消息任务准确率 76.95% vs 完整 Prefill 77.10%，其他任务最大下降 3.56 个百分点。效率实验为五个固定 MATH 输入、三轮轮换顺序，质量实验覆盖 Llama 3.1 8B 与 Qwen2.5 Coder 7B；不代表强模型、真实网页或跨设备网络传输。新颖性高，研究价值高。建议以相同模型的 Planner/Executor/Judge 为对象，比较完整 Prefill、直接复用及接收端感知重算；独立验收 Judge 不应默认接受可能受候选上下文污染的近似 KV。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/24 首次纳入跟踪</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://github.com/erfanzar/inferrax">Inferrax</a></td><td>12/23 社区披露；有界 Metal 专家驻留，开源早期实现</td><td>同精度复测、长会话、SSD 成本</td></tr><tr><td><a href="https://github.com/hungchun0201/attunekv-release">AttuneKV</a></td><td>12/23 公告；接收端选择重算和保留，研究代码入口</td><td>跨任务、长轨迹质量、真实网络</td></tr><tr><td><a href="https://arxiv.org/abs/2612.37458">Lightspeed</a></td><td>12/23 公告；可审计物理性能评分，研究原型</td><td>独立门禁复跑、未见工作负载</td></tr><tr><td><a href="https://arxiv.org/abs/2612.31832">Assay</a></td><td>12/19 论文补推；生产推理引擎验收门禁</td><td>长时间无人运行、跨设备迁移</td></tr></tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-23">HN 12/23</a>、<a href="https://github.com/trending">GitHub Trending</a> 与历史聚合索引；上述名称未出现在索引中，未逐篇全文比较。首次纳入不是首次发明。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE">Chromium WebMCP Intent to Ship</a>（本期发现）：预计桌面、Android、Android WebView 均以 M162 为发布目标；仍为意向，非正式上线。除模型工具外，通用工具支持浏览上下文组内文档间函数调用；跨源暴露和浏览器 Agent 跨源组合均需双方选择加入。新 CDP 域支持工具枚举、调用及日志。此前已报道 WebMCP，不重复作为新机制头条；值得核查 <a href="https://webmachinelearning.github.io/webmcp/">规范</a>、<a href="https://wpt.fyi/results/webmcp/imperative">WPT</a>、WebView 权限边界与生命周期。</p>
+<p><a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/irjN8FatdXE">Chromium Ogg 视频移除意向</a>（12/22）：拟移除 Ogg 容器视频而保留音频，桌面目标 M163；M159 UMA 30 天仅 407 个 Ogg 视频编码样本。重要原因是降低不可信输入解析面，并避免在 Rust SymphoniaDemuxer 替代实现中引入低使用率视频解析和关键帧 Seek 逻辑。不是 Rust 迁移已经完成。新颖性中低，媒体安全研究价值高。建议兼容性矩阵覆盖纯音频、音视频混合及纯视频 Ogg。</p>
+<p><a href="https://brave.com/latest/">Brave 1.101.68</a>（12/22）修复 Service Worker 重定向后 Speedreader 可能显示错误 Origin 内容；是安全修复，不作为架构首发。<a href="https://blogs.opera.com/desktop/2026/12/opera-144-developer/">Opera 144 Developer</a>（12/23）升级 Chromium 161 并调整标签页组织，非新底层机制。Chrome、WebKit、Mozilla、Edge、W3C、WHATWG、TC39、GPUWeb 入口抽样未核实其他重大首发；HTML-in-Canvas 二次报道剔除。</p>
+<h2>端侧 AI</h2>
+<p>本期重点 Inferrax。<a href="https://github.com/ml-explore/mlx/releases/tag/v0.33.0">MLX 0.33.0</a>（12/18）加入可选 Int8 NAX 量化矩阵乘路径，作为对照关注，不认定为今日首发。llama.cpp <a href="https://github.com/ggml-org/llama.cpp/pull/35727">#35727</a>（12/23，开放 PR）提出 WebGPU 原地 split GLU；<a href="https://github.com/ggml-org/llama.cpp/pull/35733">#35733</a> 为 Vulkan NVFP4 matvec 优化。本期仅核查 PR 列表，未审计算子及定量收益，不提升为头条。LiteRT-LM commits 访问失败。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://developer.chrome.com/blog/talksmedia-devtools-agents-script-yield">Chrome/TalksMedia 工程案例</a>（12/18，七日补推）：用页面级网络替换将真实站点的第三方脚本请求指向候选本地构建，Agent 在相同页面和交互中读取 Trace、CSS 与布局偏移。原型贡献已进入 DevTools for agents v1.13.0 的 mock_network 工具。17 个竞价方的窄实验中，适配器循环中位耗时 65.0→24.1 ms；Prebid.js 11.41.0 随后支持 yield 配置。移动端历史现场/实验室观测：脚本主线程时间 465→254 ms，TBT 5677→3794 ms，INP 158→139 ms；跨多个发布周期，不能归因于单次修改。替换会关闭 HTTP 缓存、拦截请求，且可能被 Service Worker 绕过，基线必须同配置。新颖性中（验证方法），工程价值高。建议将真实页面受控替换和 Trace 差分用于移动浏览器 Web 注入脚本回归。</p>
+<h2>Browser Self-Improvement</h2>
+<p><a href="https://arxiv.org/html/2612.37458v1">Lightspeed</a>（12/22 提交、12/23 公告）将 GPU 时钟锁定、交错配对计时、3-sigma 门禁、float64 参考、设备状态恢复和独立沙箱组合进 CUDA Kernel 搜索。RTX 5090 同一 Kernel 自比较 15 次，无一次被接受；VAE ResNet 20 工作负载最终达到最快自建 PyTorch 基线的 2.14 倍，但包含人工修改。后续 14 个问题的六小时搜索几何平均 4.24 倍，相比前三个种子 3.53 倍；多数种子来自已发布 Kernel，且后续批次没有采用配对门禁。两个获胜结果违反更严格规则，剔除后 12 项几何平均 4.29 倍；最终未逐一并排复测，约 1% 内差异不能视为有效进步。搜索改进 Kernel，不是自身 Harness；外层验收器由人修订。</p>
+<p><a href="https://arxiv.org/html/2612.31832v1">Assay</a>（12/19 七日补推，同一作者）进一步将独立算子门禁与真实 vLLM 引擎验收连接：某些算子微基准快 10%，却因驱动额外预留约 3 GiB 显存使整体吞吐下降 55%。新增设备内存前置门禁约 1.5 秒可拒绝这类候选。约 7.9 小时自主循环配对收益 +13.3%，不能把 8506→16366 tok/s 全部归因于 Agent，主要初始增益来自人工量化及并发配置。论文中的持续运行设计尚不等于已验证数周无人运行。</p>
+<table><thead><tr><th>闭环</th><th>真实证据及缺口</th></tr></thead><tbody><tr><td>Observe / Diagnose</td><td>GPU 计时、Trace、内存与错误案例；TalksMedia 真实站点 Trace</td></tr><tr><td>Improve</td><td>Agent 产生 Kernel 或引擎候选；网页修订含人工参与</td></tr><tr><td>Verify</td><td>确定性参考、配对测量、保留输入；网页同配置对照</td></tr><tr><td>Learn</td><td>保留候选、更新门禁或工具；评估器更新仍有人参与</td></tr></tbody></table>
+<p>新颖性中高，RRSI 价值非常高。建议在 Chromium/WebKit/Firefox 的性能改进实验中分离候选可修改代码与只读评分器，加入同版本 A/A、故意退化候选、多设备回归、端到端资源约束和独立确认集。没有核实完整自主浏览器进化或评估器自主递归进化。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 <a href="https://arxiv.org/html/2612.37607v1">AttuneKV</a>（接收端状态重算）、<a href="https://github.com/erfanzar/inferrax/blob/main/BENCHMARKS.md">Inferrax 基准方法</a>（有界驻留）、<a href="https://arxiv.org/html/2612.37458v1">Lightspeed</a> 与 <a href="https://arxiv.org/html/2612.31832v1">Assay</a>（独立验收）、<a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/2EcldxQtHjE">WebMCP Intent</a>。四轮检索为抽样，网络媒体、全部新仓库及标准差分未穷尽；未独立编译、真机运行或复测，主要证据来自作者与厂商。</p>
+<h2>今天的一个判断</h2>
+<p>端侧推理优化不能只看局部速度，而应同时约束状态、资源和正确性。Inferrax 的缓存上限带来不同 TTFT 与吞吐折衷，AttuneKV 的近似复用必须通过独立任务验收，Assay 说明局部算子改进甚至可能破坏整体 SLO。对 RRSI，建议把评分器的 A/A 误接受率、已知退化检出率、端到端迁移及单位验收成本作为独立指标。</p>
