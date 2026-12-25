@@ -1,0 +1,35 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-25
+date: 2026-12-25 09:45:02
+---
+
+<p><strong>观察窗口：</strong>12/24 09:45–12/25 09:45（北京时间），重要遗漏回溯七日。两项重点：BrowserPod 5.0 的多线程 Go/WASM 执行环境，以及 The Harness 的分层控制架构。另观察 Neutrino-2 的极低比特推理和 Harness 验收、迁移研究。未核实重大浏览器内核首发。</p>
+<h2>今天最值得看</h2>
+<h3>1. BrowserPod 5.0：让 Go 的 Linux 运行时在浏览器中工作</h3>
+<p>12/22 官方发布，七日补推。现有 Go 的 js/wasm 和 wasip1 目标缺少真正的多线程及部分系统调用。BrowserPod 采用定制 Go 工具链，以 linux/wasm32 为目标，配合自身 Linux-like 内核 ABI；Wasm 后端实现原子指令，进程及线程分别在 Web Worker 中执行，提供统一的文件系统视图。与单个 WASM 模块的 JS 调用封装相比，它让未改动的纯 Go 工具能够与 shell、git 等进程协作，标准库的阻塞调用可以由 Go 调度器处理。</p>
+<p>厂商演示 Mandelbrot 多线程、未修改的 Hugo 及 tsgo CLI；未提供足够的独立性能对照。Go 工具链需要专门版本，并非标准 Go 已经支持该目标；不支持 cgo，协作式抢占可能造成长循环阻塞 GC，TCP 等网络功能依赖相应 Edge 服务，不能视为完整本地 Linux 或任意网络访问。技术新颖性高（ABI 与运行时集成），实测价值非常高。建议比较单 Worker 与多 Worker 的编译吞吐、峰值内存、阻塞管道行为、取消延迟及移动端兼容性。原文：<a href="https://labs.leaningtech.com/blog/browserpod-50">BrowserPod 5.0</a>。</p>
+<h3>2. The Harness：优先用程序与专用策略控制动作，而不是逐步调用大模型</h3>
+<p>12/23 UTC 提交，12/24 arXiv 公告。论文将动作控制组织为程序、受限的学习策略、语言模型三个层级。语言模型可生成带观察和检查逻辑的程序，快速 guard 持续检测状态，固定 shield 拒绝无效指令。不同设备通过配置暴露技能。行为树和分层控制本身不是新算法，贡献是跨机器人、桌面、游戏的统一接口及对照实验。</p>
+<table><thead><tr><th>OSWorld 361 任务，作者实验</th><th>成功率</th></tr></thead><tbody><tr><td>GUI 策略单独执行</td><td>46.4%</td></tr><tr><td>仅程序，不使用学习技能</td><td>56.6%</td></tr><tr><td>完整 Fast Harness</td><td>59.4%</td></tr></tbody></table>
+<p>完整方案相对单独 GUI 策略提升 13 个百分点；相比仅程序的 2.8 个百分点在重复运行波动范围内。作者报告完整方案在 361 个任务中只有 5 个调用 GUI 模型。Minecraft 单次完整通关实验中反射树中位响应约 1ms，而模型回复中位 2.25s，不是同类动作的严格速度对照。技术新颖性中高，研究价值高。迁移浏览器时，建议将 DOM 状态监听、等待、取消及确定性后置检查编译为程序，仅在语义不确定时请求模型。不能将桌面或机器人数据外推为网页成功率，也不能把 shield 等同完整权限安全。<a href="https://arxiv.org/html/2612.39739v1">论文</a> · <a href="https://github.com/EvolvingLMMs-Lab/the-harness">源码入口</a>。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/25 首次纳入跟踪</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://labs.leaningtech.com/blog/browserpod-50">BrowserPod 5.0</a></td><td>12/22 发布，Go Linux ABI 与多 Worker 线程；厂商产品</td><td>独立实测、cgo、移动端资源</td></tr><tr><td><a href="https://github.com/EvolvingLMMs-Lab/the-harness">The Harness</a></td><td>12/24 论文公告；程序/策略/模型分层，研究代码入口</td><td>冻结迁移、浏览器适配</td></tr><tr><td><a href="https://www.fermionresearch.com/research/neutrino-2/">Neutrino-2</a></td><td>12/24 HN 讨论；低比特循环模型与特化算子，厂商发布</td><td>公开技术细节、独立精度及能耗复测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.33451">Harness Transferability</a></td><td>12/20 UTC 提交；迁移评估综述与协议</td><td>等预算迁移实验</td></tr></tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-24">HN 12/24</a>、<a href="https://github.com/trending">GitHub Trending</a> 与历史聚合索引。上述主题未发现同名既有报道；WebsiteBench 已于 11/05 报道，因此不重复列为首发。首次纳入不等于首次发明。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://labs.leaningtech.com/blog/cheerpj-5.1">CheerpJ 5.1</a>（12/21 发布，12/24 二次传播）：Java 25 转为稳定支持，WasmGC JIT 由实验转为预览，并以未修改 JAR 运行新版 Minecraft 和 RuneLite，依赖移植到 Wasm 的 JNI 库及 OpenGL 3.x 到 GLES 3/WebGL 2 的适配。这是成熟度及兼容性进展，不是 WasmGC 首发，也不是全部原生程序可直接运行。新颖性中，研究价值高。可与 BrowserPod 一起考察 Worker、GC、文件系统及渲染资源竞争。</p>
+<p>抽样检查 Chromium Intent、Chrome、WebKit、Mozilla、Edge、Opera、Brave、W3C、WHATWG、TC39、GPUWeb；WebMCP 发布意向与 ASTC HDR 已报道，未核实本窗口重大新机制首发。WHATWG #13506/#13507 与 GPUWeb 动态偏移检查等不作为头条。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://www.fermionresearch.com/research/neutrino-2/">Neutrino-2 厂商技术报告</a>（12/24 社区讨论）：将 Inkling-2-Mini 26.4B 循环模型压缩为 4.8 GB，配合融合低比特 Metal/NEON/CUDA 算子、131 MB 推测解码头与 Fermion-KV。文件体积折算约 1.45 bit/参数（包含格式开销的平均值，不是每层量化位宽）。</p>
+<table><thead><tr><th>厂商数据</th><th>Neutrino-2</th><th>对照/说明</th></tr></thead><tbody><tr><td>九项基准平均</td><td>86.97%</td><td>19.5 GB 官方版本 88.01%</td></tr><tr><td>GPQA-Diamond</td><td>78.79%</td><td>85.61%，下降 6.82 pp</td></tr><tr><td>M5 Air GPU 普通 Decode</td><td>44.4 tok/s</td><td>无 draft</td></tr><tr><td>M5 Air 推测解码</td><td>80.5 / 102.1 tok/s</td><td>数学 / 结构化输出</td></tr><tr><td>131K 上下文内存</td><td>6.3 GB</td><td>厂商 compact KV 配置</td></tr></tbody></table>
+<p>权重、算子、Draft 和 KV 压缩收益不可混为单项算法收益；六个 needle 命中不能证明长上下文通用质量。厂商提供编译二进制，核心优化尚缺足够开放细节与独立验证，因此新颖性暂定中、实测价值高，不将宣传排名当结论。建议固定模型、精度和采样，独立测长任务、内存、能耗、温度与失败率。</p>
+<p>llama.cpp 12/24 开放 PR <a href="https://github.com/ggml-org/llama.cpp/pull/35816">#35816</a>（Hexagon 向量块转置）和 <a href="https://github.com/ggml-org/llama.cpp/pull/35819">#35819</a>（Metal kernel 特化），仅核查列表，尚未审计算子及性能。LiteRT-LM commits 访问失败。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.35593v1">MiniSkydive</a>（12/21 UTC 提交，七日补推）将持续音视频感知与执行解耦，快速操作及后置推理共用模型上下文，支持打断时取消待执行命令，并使用滚动上下文和按需回忆。与 GPT-Live-1.2 不同，它是研究级桌面执行系统，不是 OpenAI 内部架构披露。<a href="https://github.com/MiG-NJU/MiniSkydive">代码入口</a>。新颖性中高，研究价值高；重点验证打断到取消的 P95、过期状态操作、已执行副作用和长会话内存。未独立运行。</p>
+<h2>Browser Self-Improvement</h2>
+<p>The Harness 的经验库实验比总体成绩更值得 RRSI 关注：弱起点在 20 个未见布局的平均分从 25.4 提升至 40.8，人工调优版本为 75.8；已调优起点在另一组 35 个配对布局仅从 37.4 到 37.6。只保留一条经验就恢复了弱起点到人工版本差距的 31%，但另一个任务未学到任何有效规则。不能认定持续进化普遍有效。Observe：失败轨迹；Diagnose：分析技能路由；Improve：产生经验候选；Verify：配对开发布局、冻结新布局；Learn：保留经验。未证明浏览器生产闭环或改进器自身递归进化。</p>
+<p><a href="https://arxiv.org/html/2612.33451v1">Harness Transferability</a>（12/20 UTC 提交）审查 35 项研究，提取 17 项研究的 22 个目标端比较，其中 15 个使用冻结产物。它强调将冻结复用、适配、独立开发及搜索历史复用区分，并提出 FT-Eval 等预算评估。这是综述和评估建议，非新自主进化实证。迁移价值高：固定目标模型，在相同预算下比较初始 Harness、冻结迁移、适配和独立生成，独立确认集不参与选择。</p>
+<h2>开源与论文</h2>
+<p>优先精读 <a href="https://labs.leaningtech.com/blog/browserpod-50">BrowserPod 5.0</a>（Linux ABI 与多线程）、<a href="https://arxiv.org/html/2612.39739v1">The Harness</a>（分层控制与弱/强起点消融）、<a href="https://arxiv.org/html/2612.33451v1">Harness Transferability</a>（等预算迁移）。Neutrino-2 先验证数据再判断技术路线。四轮检索为抽样，未穷尽网络媒体、全部新仓库和标准差分；去重依据历史聚合索引而非全文。未独立编译、执行模型或真机复测。</p>
+<h2>今天的一个判断</h2>
+<p>Browser Agent 的运行时应当逐渐将高频确定性执行从模型中移出：BrowserPod 让工具更接近浏览器本地系统进程，The Harness 将可编程控制放在模型之前。对于 RRSI，弱起点的进化收益不能代表强起点也有收益，应同时使用弱、成熟两种基线与冻结迁移，测单位成本净收益。</p>
