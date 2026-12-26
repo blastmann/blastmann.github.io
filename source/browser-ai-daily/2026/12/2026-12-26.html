@@ -1,0 +1,44 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-26
+date: 2026-12-26 09:42:28
+---
+
+<p><strong>观察窗口：</strong>12/25 09:42–12/26 09:42（北京时间），重要遗漏回溯七日。本期两项头条：SubCubic-LLM 的次立方矩阵乘法、PlateauTree 的 NPU 硬件对齐推测解码。独立主线关注 NumericBridge 和 RSIBench。未核实重大浏览器内核新机制首发。</p>
+<h2>今天最值得看</h2>
+<h3>1. SubCubic-LLM：改变矩阵乘法算法，而非继续榨取传统算子吞吐</h3>
+<p>12/24 UTC 提交，12/25 arXiv 公告，Microsoft Research。Strassen-Winograd 将一次 2×2 分块矩阵乘法的八次子矩阵乘法降至七次，代价是额外加法及舍入误差。研究将该成熟算法引入真实 LLM 运行时，联合优化低精度量化、SwiGLU/量化融合、跨卡通信重叠及权重分块和的缓存；按矩阵形状选择一层、两层递归或传统计算。不是发明 Strassen 算法，而是解决其在现代模型上的精度和系统开销。</p>
+<table><thead><tr><th>作者 H200 实验，相对 vLLM</th><th>连续批处理 P90 TTFT 降幅</th><th>分离 Prefill P90 TTFT 降幅</th></tr></thead><tbody><tr><td>Qwen2.5 72B W16A16</td><td>18–22%</td><td>19–27%</td></tr><tr><td>Qwen3.5 27B W8A8</td><td>19–23%</td><td>22–28%</td></tr><tr><td>Muse Spark 816B W4A16</td><td>10–14%</td><td>15–20%</td></tr></tbody></table>
+<p>连续批处理 128，分离 Prefill 最大批次 16384 Token。作者报告 P90 Token 间隔最多降低 10%，训练步时间最多降低 12%。五项质量评估中也有下降，例如 Muse Spark GPQA-Diamond 89.00→87.60。不是逐位无损，也没有手机或 WebGPU 实测。新颖性高（算法与系统协同），端侧研究价值高：先对长输入 Prefill 做矩阵形状扫描，再验证额外临时内存、低比特误差和热功耗，不能外推单 Token Decode 收益。<a href="https://arxiv.org/html/2612.40290">完整论文</a>。</p>
+<h3>2. PlateauTree：让推测解码树与 NPU 矩阵计算的硬件台阶对齐</h3>
+<p>12/24 UTC 提交，12/25 arXiv 公告。传统树状推测解码希望增加候选，但硬件矩阵计算时延并不随候选数平滑增长。Ascend 950DT 在特定矩阵形状上出现性能台阶和突增。PlateauTree 校准每种并发和精度的候选预算，以置信度控制梳状树分支；验证时只读 KV，接受后统一提交，Gated DeltaNet 的分支状态在片上缓冲区内重放，减少 HBM 快照。</p>
+<table><thead><tr><th>作者报告（相对线性推测解码基线）</th><th>端到端吞吐变化</th></tr></thead><tbody><tr><td>Muse Glimmer 1.5 30B，MT-Bench c=1</td><td>最高 +15.7%</td></tr><tr><td>同模型 GSM8K c=16，T=0</td><td>+14.9%</td></tr><tr><td>Qwen3.8-27B，75% GDN 层</td><td>最高 +6.0%</td></tr></tbody></table>
+<p>单并发时把验证 Token 从 6 增至 16，作者测得矩阵乘法成本仅增加约 2%；并发 32 时盲目扩至 352 Token 则增加 117.4% 的矩阵乘法时延。GDN 独立重放的活跃 HBM 相对全量快照最多缩小 63.8 倍，并非整模型显存。研究提供保持采样分布的验证方案，但算子浮点差异仍存在；不是手机 NPU 测试。新颖性高，硬件特化实测价值高。建议针对 Adreno、Apple GPU 等分别测量验证宽度与时延曲线，而不是复制 Ascend 阈值。论文称已提交 vllm-ascend PR #23879/#23880 和 RFC #23931，本期未能核验其合并状态。<a href="https://arxiv.org/html/2612.40521v1">完整论文</a>。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/26 首次纳入跟踪</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody>
+<tr><td><a href="https://arxiv.org/abs/2612.40290">SubCubic-LLM</a></td><td>12/25 公告；次立方矩阵运算系统，研究论文</td><td>代码公开、低比特误差、移动 GPU</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.40521">PlateauTree</a></td><td>12/25 公告；硬件台阶约束树验证，研究实现</td><td>上游合并、跨 NPU 迁移</td></tr>
+<tr><td><a href="https://arxiv.org/abs/2612.41334">NumericBridge</a></td><td>12/25 公告；跨栈诊断和验收，开源工作流与案例库</td><td>新硬件复测、上游修复</td></tr>
+<tr><td><a href="https://github.com/AgentExams/RSIBench">RSIBench</a></td><td>12/25 公告；继承式 Harness 进化与密封测试</td><td>等预算复现、固定改进器对照</td></tr>
+</tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-25">HN 12/25</a>、<a href="https://github.com/trending">GitHub Trending</a>、新仓库搜索与历史聚合页，未发现以上名称的旧索引条目。Inferrax 已报道，不重复入选；首次纳入不等于首次发明。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://github.com/LadybirdBrowser/ladybird/releases/tag/2026.52.0">Ladybird 2026.52.0 Alpha</a>：12/22 发布、12/25 社区传播。扩展支持 sidebar、native messaging、可选择的隐私窗口权限；JavaScript 增量及空闲时垃圾回收，发布说明称后者使 Speedometer 3 提升约 3%；站内导航和 frame 复用连接，取消预备进程节约约 15MB。是独立浏览器实现成熟度进展，不是 GC 或连接复用的新算法。新颖性中低，实测价值高：检查连接分区、私密窗口扩展隔离、P95 GC 暂停及开启预备进程的延迟与内存权衡。</p>
+<p>抽样检查 Chrome/Chromium、WebKit、Mozilla、Edge、Opera、Brave、WHATWG、GPUWeb、TC39、W3C 入口；WebMCP 与 ASTC HDR 已报道，本期未核实重大新机制首发。</p>
+<h2>端侧 AI</h2>
+<p>除两项头条外，llama.cpp 在本窗口有 <a href="https://github.com/ggml-org/llama.cpp/pull/35916">#35916 Xe2 INT8 Cooperative Matrix 路径</a>、<a href="https://github.com/ggml-org/llama.cpp/pull/35905">#35905 Metal TQ1_0 少行 MMA</a> 及 <a href="https://github.com/ggml-org/llama.cpp/pull/35908">#35908 LFM3 KKK-Attention</a> 开放 PR。仅核实列表与状态，未复测性能；后者宣称的 10M 虚拟上下文与 O(1) 内存不能当作已证实能力。LiteRT-LM commits 页面访问失败，GitHub PR 查询未发现充分证据的新机制。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.40870v1">TEMPO</a>（12/24 UTC 提交，12/25 公告）将 Signal Temporal Logic 公式编译为可组合的流处理算子，用事件时间、水位线及上下文窗口计算时序约束；在输入假设下证明输出正确且覆盖有效时间域。作者在 92 vCPU VM 的仪表数据实验中报告可持续约 200 万 tuple/s，RTAMT 约 130 万、TeSSLa 对照约 60 万。并未比较最终判定延迟，也不是浏览器实测。新颖性中高，研究价值高。可用来验证 Browser Agent 的时序规则，例如取消请求后不得再提交动作、页面导航后旧工具版本失效。缺失事件必须视为观测不足；形式化规则正确不等于业务意图正确。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>NumericBridge：跨硬件误差诊断形成真实工程反馈闭环</h3>
+<p>12/24 UTC 提交、12/25 公告。将同输入、同权重的中间张量按逻辑坐标对齐，定位首次偏差，再用共同输入重放可疑算子，以区分输入误差传播和实现自身错误。候选修复须通过针对性回归及原始工作负载复跑；经验以设备、库版本、复现条件和残余误差记录，跨设备重新验证。不是仅靠 Agent 生成 patch。</p>
+<table><thead><tr><th>作者 12/14 案例库</th><th>结果</th></tr></thead><tbody><tr><td>393 个原始数值验收失败的工作负载</td><td>98.7% 恢复验收，5 个仍失败</td></tr><tr><td>342 个有误差下降数据的工作负载</td><td>平均误差下降 83.5%</td></tr><tr><td>677 个问题，276 个实际测试</td><td>266 个修复验证通过</td></tr></tbody></table>
+<p>作者报告截至 12/16 向 21 个项目提交 45 个 PR/MR，3 个上游合并。以上来自作者案例库，并非独立随机样本；不能用已测试子集通过率代表所有问题。Observe：张量和数值尾差；Diagnose：同输入重放；Improve：配置或代码修复；Verify：局部回归及全量重放；Learn：带版本案例库，人工审核上游。可迁移 Chromium/WebKit/Firefox 的跨引擎渲染或 WebGPU 差分，固定输入、对齐中间状态、独立结果验收。尚无自主改进诊断器的证据。新颖性中高，工程研究价值非常高。<a href="https://arxiv.org/html/2612.41334v1">论文</a>。</p>
+<h3>RSIBench：真正继承 Harness 的递归评测基准</h3>
+<p>12/24 UTC 提交、12/25 公告。固定模型权重、Pi Harness 的 18 个可编辑模块、四类任务共 100 项（50 训练、50 密封测试）。每轮当前 Harness 既执行又提出下一次修改；仅使用训练任务验收，要求平均分提高、至少两项任务改善、无严重回退；五轮后独立测试。七模型 28 次单搜索实验：140 个候选中 32 个通过，21 次搜索至少接受一个修改，其中 16 次在保留任务上提升；八次接受多个修改的搜索中七次提升。总体七模型平均 +3.75 个百分点，作者 bootstrap 95% CI +1.93 至 +5.80，单模型 +0.55 至 +8.33。跨域平均 -0.89 至 +5.00 pp；两个 30 轮 Terminal 搜索在第 4 轮后无新接受修改。</p>
+<p>Observe：任务轨迹及评分；Diagnose：失败分析；Improve：继承后的 Harness 自己提案；Verify：固定外部门禁和密封测试；Learn：继承通过的代码与资源。关键限制：没有固定初始 Harness 作为提案者的对照，不能把收益独立归因于递归本身；每模型每域单搜索、缓存 incumbent 可能带来选择偏差，没有生产浏览器验证。建议 RRSI 增加相同预算的固定改进器、继承改进器与多分支独立搜索对照，使用新任务及新引擎迁移验收。新颖性中高，研究价值非常高。<a href="https://arxiv.org/html/2612.41450v1">论文</a> · <a href="https://rsigym.org/">项目页</a> · <a href="https://github.com/AgentExams/RSIBench">源码</a>。</p>
+<p><a href="https://arxiv.org/html/2612.40707">BenchSage</a>（12/25 公告）以规划、审核、构建、执行验证及领域 Skill 自动构建可执行评测。14 个求解模型在 30 套构建基准上测试，Coding 的平均 IRT 区分度从无 Skill 的 0.77 增至 1.44，科学发现由 0.48 至 1.58。区分度提高不证明真实任务效度，仍有 LLM Judge 与构建偏差。适合作为评估器共同进化研究的候选，生成题目与最终验收保持隔离。新颖性中，研究价值高。</p>
+<h2>开源与论文</h2>
+<p>精读优先：<a href="https://arxiv.org/html/2612.40290">SubCubic-LLM</a>（量化和融合）、<a href="https://arxiv.org/html/2612.40521v1">PlateauTree</a>（硬件预算）、<a href="https://arxiv.org/html/2612.41334v1">NumericBridge</a>（差分诊断）、<a href="https://arxiv.org/html/2612.41450v1">RSIBench</a>（第 3、4、6 节）、<a href="https://arxiv.org/html/2612.40870v1">TEMPO</a>（时序规则）。检索覆盖开放发现、官方发布、社区与论文、已知仓库工程深挖四轮抽样；历史去重基于聚合索引而非全文，未穷尽网络媒体、所有标准差分及仓库，未独立执行代码或真机复测。</p>
+<h2>今天的一个判断</h2>
+<p>模型优化应当同时测量硬件执行形状和端到端正确性；Agent 进化则应分开验证候选收益与递归机制自身的收益。建议移动端团队先建立算子形状与能耗扫描基线，RRSI 增加固定改进器与继承改进器的等预算对照，再将跨设备差分诊断作为独立验收能力。以上为工程建议，不是本期已完成的实验。</p>
