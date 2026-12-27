@@ -1,0 +1,35 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-27
+date: 2026-12-27 09:54:36
+---
+
+<p><strong>观察窗口：</strong>12/26 09:54–12/27 09:54（北京时间），重要遗漏回溯七日。没有核实重大浏览器内核新机制首发；本期重点为 LiveDraft 流式视觉推测修订与 bitgpu 低比特 WebGPU 实现，独立主线补推 RSI-Galaxy。</p>
+<h2>今天最值得看</h2>
+<h3>1. LiveDraft：持续感知不必持续重新生成</h3>
+<p>12/24 UTC 提交，七日补推。传统视觉流处理在触发更新后重新解码，LiveDraft 保持可修改草稿，每帧用一次并行前向计算检验草稿；局部 Token 证据不再成立时才重新生成，并以原草稿仍有效的前缀作为自推测候选，再决定修改或提交。这是免训练的推理策略，与预测未来 Token 的普通推测解码不同，其复用对象来自先前观测。<a href="https://arxiv.org/html/2612.40183">论文全文</a>。</p>
+<table><thead><tr><th>499 项 LivingScreen GUI 任务，三次运行均值</th><th>原方案</th><th>LiveDraft</th></tr></thead><tbody><tr><td>Qwen3-VL-8B 推理耗时/任务</td><td>7.11s</td><td>3.69s</td></tr><tr><td>端到端耗时/任务</td><td>27.01s</td><td>17.08s</td></tr><tr><td>成功率</td><td>33.00%</td><td>32.13%</td></tr><tr><td>InternVL3-9B 推理耗时/任务</td><td>16.68s</td><td>7.32s</td></tr><tr><td>端到端耗时/任务</td><td>39.63s</td><td>29.68s</td></tr><tr><td>成功率</td><td>9.89%</td><td>10.15%</td></tr></tbody></table>
+<p>在匹配视频事件覆盖率 0.82 的 Qwen3-VL-8B 实验，LiveStarPro、同引擎 vLLM 基线、LiveDraft 分别为 1.26、2.66、5.27 FPS，算法相对同引擎约 1.98 倍。作者实验使用 80GB HBM3 GPU，未独立复现，不是手机数据。GUI 成功率仍低，草稿验证不等于实际操作授权。新颖性高，实测价值高：在连续滚动、视频播放、动态网页中比较重新推理、固定阈值触发和草稿修订；记录过期操作、误执行、任务成功率和 P95 延迟。</p>
+<h3>2. bitgpu：直接在浏览器执行一比特与三值模型</h3>
+<p>12/27 首次纳入跟踪，精确首次发布日期未确认；MIT 项目。直接读取 Bonsai GGUF，默认使用整数激活矩阵计算，提供浮点路径、KV 精度选择、设备能力预检、首载算子自检与 Worker 执行、OPFS 缓存和 GPU device loss 恢复。其贡献是低比特模型特化 WebGPU 运行时组合，不是新量化理论。<a href="https://github.com/stfurkan/bitgpu">源码及作者基准</a>。</p>
+<table><thead><tr><th>同一 Bonsai 1.7B 权重，M1 8GB Chrome 159，作者两次均值</th><th>transformers.js 4.3.2</th><th>bitgpu 0.30.1</th></tr></thead><tbody><tr><td>Decode</td><td>18.9 tok/s</td><td>115 tok/s</td></tr><tr><td>156 Token Prefill</td><td>4.6s</td><td>0.43s</td></tr></tbody></table>
+<p>整数路径在近似并列的输出概率处可能改变 Token；混合模型的缓存复用不保证与重新 Prefill 一致。两次测量不足以确定稳定收益，未核实两个引擎激活精度完全一致。新颖性中高（工程实现），实测价值高：比较浮点/整数与统一 KV 配置、手机热功耗、后台恢复、GPU 丢失和长对话质量。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/27 纳入跟踪</th><th>成熟度及差异</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.40183">LiveDraft</a></td><td>12/24 论文，免训练视觉流推测修订</td><td>代码复现、跨设备与真实网页</td></tr><tr><td><a href="https://github.com/stfurkan/bitgpu">bitgpu</a></td><td>开源 Runtime，低比特 WebGPU</td><td>同精度复测、移动内存及能效</td></tr><tr><td><a href="https://forums.developer.nvidia.com/t/introducing-dgxer-optimized-inference-engine-for-dgx-spark-gb10/393680">DGXER</a></td><td>12/26 作者发布，GB10 特化；技术差异未充分核实</td><td>源码及同配置对照</td></tr><tr><td><a href="https://arxiv.org/abs/2612.41368">RSI-Galaxy</a></td><td>12/24 论文，模块化进化与冻结迁移</td><td>未见任务独立验收、等预算</td></tr></tbody></table>
+<p>检查了 <a href="https://news.ycombinator.com/front?day=2026-12-26">HN 12/26</a>、<a href="https://github.com/trending">Trending</a>、新项目检索及历史聚合索引，上述名称未见旧索引条目。首次纳入不等于首次创建。DGXER 作者宣称 Qwen4-35B 单会话 156 tok/s，项目技术站无法打开，不列头条。NeuTR 源码可见但非商用许可，不作为开源突破。</p>
+<h2>浏览器技术</h2>
+<p>Firefox Happy Eyeballs v3：12/26 Mozilla 网络工程师在 <a href="https://news.ycombinator.com/item?id=51058181">HN 原帖</a> 披露桌面 Release 已全面启用，A/B 实验 FCP 中位数下降 2.4%（16ms），P99 下降 2.6%（231ms），约七成场景只发起一次连接。不是今日新算法；12/07 <a href="https://blog.mozilla.org/performance/2026/12/07/a-new-navigation-benchmark-for-firefox/">官方性能博客</a> 已说明启用后的实验室收益。与 v2 相比，连接竞争进一步考虑协议等候选路径；TLS 握手未成功时可能同时存在多次握手。建议以 DNS、IPv4/IPv6、H3/H2、TLS、代理和弱网组合测试尾延迟与额外连接开销。新颖性中低，网络工程价值高。</p>
+<p>抽查 Chromium Intent、WebKit、Mozilla、Edge、Opera、Brave、W3C、WHATWG、TC39、GPUWeb；WebMCP 发布意向已报道，未核实重大新机制首发。</p>
+<h2>端侧 AI</h2>
+<p>12/26 llama.cpp 开放 PR：<a href="https://github.com/ggml-org/llama.cpp/pull/35987">#35987</a> Intel Vulkan Gated DeltaNet subgroup 多列计算；<a href="https://github.com/ggml-org/llama.cpp/pull/35985">#35985</a> AVX-512 NVFP4/MXFP4 SGEMM 与点积；<a href="https://github.com/ggml-org/llama.cpp/pull/35964">#35964</a> 新的低比特量化格式。仅核查列表，尚未审计算子，不提升为头条。LiteRT-LM commits 访问失败。</p>
+<p><a href="https://epoch.ai/data-insights/laptop-open-models-eci-gap">Epoch AI 独立分析</a>：12/26 社区传播，估计小于 40B 的开放权重模型与前沿综合能力之间约有 11 个月的趋势差距，并在 48GB MacBook Pro 上测试三种模型的 Coding Agent 任务。这是统计趋势，不是每项能力都相差 11 个月，不是手机部署结论，也不是新算法。</p>
+<h2>浏览器 × AI</h2>
+<p>LiveDraft 的可修改草稿适合只读感知与动作提案，不适合绕过执行时状态确认。建议结合状态版本、导航和用户取消设计 guard；对于已执行的不可逆操作，不可通过修改草稿假装撤销。bitgpu 可作为浏览器本地低比特模型实验底座，先测设备适配及确定性工具调用，不默认追求最大模型。</p>
+<h2>Browser Self-Improvement</h2>
+<p>RSI-Galaxy：12/24 UTC 提交，12/25 公告。固定主循环并按任务选择 Prompt、Plan、Tool、Memory、Compact 五类可修改模块；以生成、分析、进化组织搜索。作者在 DeepSeek-V4.1-Flash 上报告 ReAct 三项基准分别提高 6.33、5.51、4.79 个百分点；Codex 平均提高 4.48 个百分点。冻结迁移至 GLM-5.3-Flash 与 Qwen4-35B-A3B，三项混合指标均值分别提高 5.89、7.42 个百分点。这里跨模型不等于跨任务，且不同指标的均值不是统一成功率。<a href="https://arxiv.org/html/2612.41368">论文全文</a>。</p>
+<p>Observe：执行轨迹；Diagnose：失败分析；Improve：模块修改；Verify：任务检查和新沙箱冻结执行；Learn：保留 Harness，并另行蒸馏训练。最后一阶段涉及权重训练，不属于免训练 RRSI。任务定制 Harness 的迁移结果不能直接证明未见任务泛化，也未核实等预算独立复现或生产浏览器闭环。新颖性中高，研究价值高：在 Chromium/WebKit/Firefox 固定任务环境中，比较单一通用 Harness、按任务模块化进化、等预算独立搜索，并使用未见任务验收。</p>
+<h2>开源与论文</h2>
+<p>精读优先：<a href="https://arxiv.org/html/2612.40183">LiveDraft</a>（视觉流复用）、<a href="https://github.com/stfurkan/bitgpu">bitgpu</a>（低比特 WebGPU）、<a href="https://arxiv.org/html/2612.41368">RSI-Galaxy</a>（冻结迁移）、<a href="https://news.ycombinator.com/item?id=51058181">Firefox HEv3 工程反馈</a>（网络尾延迟）。四轮抽样检索；未穷尽标准差分、新仓库、媒体研究及所有内核提交；去重依据历史聚合索引而非全部正文；未独立构建或执行测试。</p>
+<h2>今天的一个判断</h2>
+<p>持续观测不应等价于持续完整推理。LiveDraft 的核心是先验证已有决策是否仍然成立，再支付重新计算成本。浏览器可以把页面状态变化、视觉差分和执行约束结合，优先研究什么时候必须重新推理，而不是只优化每次生成速度。RRSI 则应将冻结跨模型迁移与未见任务迁移分别计量。</p>
+<p><a href="/browser-ai-daily/">返回日报归档</a></p>
