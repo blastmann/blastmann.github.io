@@ -1,0 +1,34 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-28
+date: 2026-12-28 09:20:39
+---
+
+<p><strong>观察窗口：</strong>12/27 09:20–12/28 09:20（北京时间），重要遗漏回溯七日。今天重点是 Blood Browser 的任务特化独立引擎与 TinyASR 的跨平台低资源语音识别；另关注 dav1d 解码调度及 Multivac-RSI 的评估器共同进化。未发现已核实的全新 Web 标准重大首发。</p>
+<h2>今天最值得看</h2>
+<h3>1. Blood Browser：按任务裁剪浏览器执行成本</h3>
+<p>12/25 作者公开宣布，12/26 第三方测试，12/27 Vercel 技术介绍，七日补推。MIT 开源，26 MB 单文件，自有 JavaScript 引擎，不依赖 Chromium，提供 HTML、Markdown、截图及 CDP/WebDriver 接口。核心差异是针对抓取及自动化选择较轻的独立引擎，而不是再包装 Chrome；与 Lightpanda 相比还支持更多渲染及交互能力，但不是首次提出轻量浏览器。<a href="https://github.com/context-dot-dev/blood-browser">源码</a> · <a href="https://bloodbrowser.context.dev/">官方基准</a> · <a href="https://news.sulat.com/2026/12/26/blood-browser/">第三方实测</a>。</p>
+<table><thead><tr><th>第三方 26 个真实网站，三轮取中间结果</th><th>Blood</th><th>Chrome</th><th>Lightpanda</th></tr></thead><tbody><tr><td>总耗时</td><td>16.27s</td><td>17.47s</td><td>7.13s</td></tr><tr><td>典型峰值内存</td><td>105 MB</td><td>277 MB</td><td>57 MB</td></tr><tr><td>48 项 Playwright 检查通过</td><td>46</td><td>48</td><td>40</td></tr></tbody></table>
+<p>官方 933 页本地抓取测试：3.8s 对约 14s，进程树峰值 28 MiB 对 964 MiB；240 页真实网站离线重放且脚本开启时，吞吐约 23 对 11 页/s，峰值约 1900 对 2832 MB。第三方测试总耗时仅略优于 Chrome，轻量页优势更明显，Lightpanda 的纯文本吞吐更好。第三方作者披露自己使用 Context.dev，非完全无利益关联的审计。项目不播放音视频，未做安全审计，不能承载不可信网页及真实账号于含密钥环境。新颖性中高，实测价值高：以 HTTP 直取、轻量引擎、完整 Chromium 三级对照测任务完成率、P95、内存、回退比例及安全隔离；先在无凭据的隔离环境中测试。</p>
+<h3>2. TinyASR：低成本跨平台本地语音识别</h3>
+<p>12/26 社区传播，准确首发时刻未核实，12/28 首次纳入本雷达。TelegramMessenger 发布的模型卡及 Rust 实现提供 INT4 量化语音识别权重，单语言包约 30–38 MiB（gzip），运行时量化权重常驻，支持 75 种语言及文字变体；包括流式初稿和结束后全上下文复核、VAD、语言识别、断句、时间戳。SIMD 路径覆盖 ARM、x86 和 WASM。<a href="https://huggingface.co/TelegramMessenger/TinyASR">模型卡</a> · <a href="https://github.com/dkaraush/tinyasr">源码</a> · <a href="https://dkaraush.github.io/tinyasr/benchmark.html">基准</a> · <a href="https://dkaraush.github.io/tinyasr/web/">Web Demo</a>。</p>
+<table><thead><tr><th>作者全上下文第二遍、beam=4</th><th>实时倍速</th></tr></thead><tbody><tr><td>Galaxy Z Fold7</td><td>约 39×</td></tr><tr><td>M5 Pro 原生，4 线程</td><td>约 120×</td></tr><tr><td>M5 Pro Chrome，4 线程</td><td>约 60×</td></tr></tbody></table>
+<p>作者英文 FLEURS WER：TinyASR 7.77%，Whisper Tiny 14.15%，Whisper Small 6.69%。这并非全面领先，跨语言平均值受覆盖数据集差异影响；倍速不是首字延迟或持续功耗。新颖性中（工程组合，不是新 ASR 理论），实测价值高：浏览器实时字幕、输入语音及 Agent 指令可以本地处理，先测普通话、粤语及中英混说的 WER/CER、首字延迟、端点检测、功耗、模型加载及下载成本。代码与权重 GPL-3.0 或以后版本，商业集成先审查许可。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/28 纳入</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://github.com/context-dot-dev/blood-browser">Blood Browser</a></td><td>12/25 公开；早期开源独立引擎，有外部小规模测试</td><td>安全审计、WPT、重网页回退</td></tr><tr><td><a href="https://github.com/dkaraush/tinyasr">TinyASR</a></td><td>12/26 社区传播；低资源 ASR，开源</td><td>流式延迟、中文及移动端复测</td></tr><tr><td><a href="https://chunkofcoal.com/posts/gpu-json/">JSON Huang</a></td><td>12/27 技术文章；将 JSON 状态机转成 GPU 并行前缀扫描，未发布与 simdjson 的完整基准</td><td>完整语法、错误输入、端到端吞吐及能耗</td></tr></tbody></table>
+<p>JSON Huang 利用状态转移函数的结合性进行并行扫描，再定位 Token、嵌套及父节点。并行扫描不是新算法，尚无证据证明 GPU 方案全面胜过 CPU SIMD，暂列候选。检查了 <a href="https://news.ycombinator.com/front?day=2026-12-27">HN 12/27</a>、<a href="https://github.com/trending">Trending</a> 及历史聚合索引，Blood Browser、TinyASR、dav1d、Multivac 未见同名条目。</p>
+<h2>浏览器技术</h2>
+<p>dav1d 1.6.0 Concorde，12/26 正式发布，12/27 HN 传播。统一线程池由频繁无效唤醒转为大部分无锁的任务调度；把环路滤波掩码从近串行熵解码移至并行重建阶段，缩短关键路径；压紧块元数据。维护者报告 1080p 32 线程加速约 12%、64 线程约 40%、4–8 线程约 2–3%，64 线程上下文切换约为原来的 1/20；1080p 峰值内存下降 6–17%。这不是新 AV1 算法，也不代表已进入各浏览器发布版。新颖性中高（调度架构），实测价值高：低端 ARM、10-bit、掉帧、CPU 热功耗、音视频同步及浏览器内集成版本。<a href="https://jbkempf.com/blog/2026/dav1d-1.6.0/">维护者文章及 MR 入口</a>。</p>
+<p>抽查 Chrome 官方博客、Blink Intent、WebKit、Mozilla、Edge、Opera、Brave、WHATWG、GPUWeb、TC39；WebMCP、WebKit Threaded Animations 已报道，不再作为首发。未核实其他符合头条门槛的重大标准或内核机制。</p>
+<h2>端侧 AI</h2>
+<p>TinyASR 优先实测；<a href="https://github.com/ggml-org/llama.cpp/pull/36067">llama.cpp #36067</a>（12/27 开放）Intel Xe2 Vulkan Flash Attention tile reuse，<a href="https://github.com/ggml-org/llama.cpp/pull/36070">#36070</a> Metal K/V 对齐行大块复制，列表级确认，未审计算子与性能；<a href="https://github.com/google-ai-edge/LiteRT-LM/pulls">LiteRT-LM</a> 最新自动同步 PR 缺乏可核实的新机制描述，不提升为头条。</p>
+<h2>浏览器 × AI</h2>
+<p>建议以任务复杂度路由 HTTP 直取、轻量独立引擎、完整浏览器，并以独立结果检查决定是否回退。引擎替换不能牺牲正确性或权限隔离。语音端点检测可与本地 ASR、事件驱动 Agent 结合；上述是建议 PoC，不是已部署系统。</p>
+<h2>Browser Self-Improvement</h2>
+<p>Multivac-RSI（12/23 UTC 论文提交，七日补推）以可编排、可嵌套的 Unified Loop 配合 Unified Gate 隔离执行与验收。第 3.5 节在低自相关二进制序列 LABS 上交替进化求解器和测试库：每代冻结测试库，下一代按难度及可解性更新，保留未见实例独立验收。<a href="https://arxiv.org/html/2612.39353v1">论文</a>。</p>
+<table><thead><tr><th>作者实验，均 12 次求解器尝试</th><th>固定测试库</th><th>共同进化</th></tr></thead><tbody><tr><td>未见测试得分</td><td>0.86</td><td>0.93</td></tr><tr><td>测试库质量指标</td><td>0.69</td><td>0.92</td></tr><tr><td>难度覆盖</td><td>5/9</td><td>9/9</td></tr><tr><td>n=100，5 秒平均能量（低优）</td><td>666.0</td><td>612.4</td></tr></tbody></table>
+<p>共同进化与固定评估只匹配求解器尝试次数，未证实包括额外评估器进化的总 Token 等预算；未见测试仅六个实例，不能外推浏览器。Observe：难度与运行反馈；Diagnose：饱和及排序问题；Improve：求解器和测试库交替修改；Verify：可解性、覆盖检查及独立未见测试；Learn：冻结文件跨代交接。建议迁移至浏览器 WPT/真实网页 Harness：固定评分规则和隐藏确认集，允许进化开发侧用例生成器，匹配总计算预算，防止因更换评分标准产生虚假收益。新颖性中高，研究价值高；其他权重更新实验不作为免训练证据。</p>
+<h2>开源与论文</h2>
+<p>优先精读 Blood Browser 官方基准及外部对照、TinyASR 模型卡、dav1d 调度 MR、Multivac-RSI 第 3.5 节；JSON Huang 作为待补证据候选。四轮抽样检索未穷尽全部标准版本差分、网络媒体论文和仓库提交，历史去重基于聚合页而非逐篇全文。本期没有独立构建或真机复测。</p>
+<h2>今天的一个判断</h2>
+<p>浏览器 Agent 的性能优化应从追求一个通用引擎的极限速度，转向在保持任务正确性和安全性的前提下选择最便宜的执行路径；评估器进化则应增加有区分度的测试，而不是改变最终验收口径。</p>
