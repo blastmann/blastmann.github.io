@@ -1,0 +1,31 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-29
+date: 2026-12-29 09:44:40
+---
+
+<p><strong>观察窗口：</strong>12/28 09:44–12/29 09:44（北京时间），重要遗漏回溯七日。今天未核实重大浏览器内核或标准首发。重点关注 TriDrake 的异构推理实测与失败路径，以及两篇关于记忆风险和多目标 Harness 优化的论文（12/24 提交，12/25 公告，七日补推）。</p>
+<h2>今天最值得看</h2>
+<h3>TriDrake：异构推理不是把所有计算单元同时跑满</h3>
+<p>12/28 发布 v0.1.0-beta.1，MIT 源码，面向 Windows ARM64 的 Snapdragon X2 Elite Extreme 与 Qwen4-35B-A3B。NPU/GPU 流水线处理长 Prefill；短输入按规模选 NPU 或 CPU；Decode 根据上下文及功耗目标选择 GPU 或 CPU，配合 DFlash2。设计文档披露共享内存、带宽上限、同步与失败实验，区别于仅提供多后端选择的普通 Runtime。<a href="https://github.com/kylezhu88/TriDrake">源码</a> · <a href="https://github.com/kylezhu88/TriDrake/blob/main/DESIGN.md">设计文档</a> · <a href="https://github.com/kylezhu88/TriDrake/releases/tag/v0.1.0-beta.1">预发布</a>。</p>
+<table><thead><tr><th>作者单台 X2 Elite Extreme 48GB 测试</th><th>结果</th></tr></thead><tbody><tr><td>长 Prefill NPU/GPU 流水线，32.9K–130.1K 输入</td><td>997–1205 tok/s；约为单 NPU 1.3–1.4 倍</td></tr><tr><td>CPU 单独 / 三单元合计内存读取带宽</td><td>174 / 184 GB/s</td></tr><tr><td>14 CPU + 26 GPU 层混合 Decode</td><td>59.9 tok/s，57.8 W</td></tr><tr><td>GPU 单独 Decode（对应 12 问题测试）</td><td>72.2 tok/s，43.6 W</td></tr></tbody></table>
+<p>反直觉之处：混合 Decode 慢约 17%，功率高约 33%；按平均值相除，约 0.965 对 0.604 J/token（仅派生近似值，不是单独计量）。共享 DRAM 带宽和 CPU/GPU 同步限制收益。GPU 输出并非逐 Token 保证与 CPU 一致；512K 是目标支持规模，设计文档估算完整读取约 18 分钟，并非交互延迟已解决。仅作者一台设备测试，原始小程序及日志未随仓库公开，未独立复现。新颖性中高（硬件协同工程，不是首次提出异构推理）；实测价值高：固定模型、精度、输入长度、温度及功耗，比较单后端和分阶段调度的 TTFT、吞吐、J/token、质量与内存。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/29 首次纳入</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://github.com/kylezhu88/TriDrake">TriDrake</a></td><td>12/28 Beta，异构分阶段调度，单设备实验</td><td>跨设备复现、原始测量、长上下文质量</td></tr><tr><td><a href="https://arxiv.org/html/2612.41406">Memory in the Last Place</a></td><td>12/24 论文；记忆后置及预付损失账户</td><td>强模型、真实任务、完整成本及独立验收</td></tr><tr><td><a href="https://arxiv.org/html/2612.41428">MO-GEPA</a></td><td>12/24 论文；准确率与推理成本的多目标反思搜索</td><td>等预算、跨任务迁移及成本口径</td></tr></tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-28">HN 12/28</a> 与 <a href="https://github.com/trending">GitHub Trending</a>，不将普通 MCP 包装或新建仓库作为头条。上述名称未在当前历史聚合索引中找到；非逐篇全文去重。</p>
+<h2>浏览器技术</h2>
+<p>抽查 <a href="https://groups.google.com/a/chromium.org/g/blink-dev">Blink Intent</a>、<a href="https://developer.chrome.com/blog">Chrome</a>、<a href="https://webkit.org/blog/">WebKit</a>、<a href="https://blog.mozilla.org/performance/">Firefox</a>、<a href="https://blogs.windows.com/msedgedev/">Edge</a>、<a href="https://blogs.opera.com/desktop/">Opera</a>、<a href="https://brave.com/latest/">Brave</a>、<a href="https://www.w3.org/news/">W3C</a>、<a href="https://github.com/whatwg/html/pulls">WHATWG</a>、<a href="https://github.com/tc39/proposals">TC39</a>、<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a>，没有核实本窗口内重大新机制。WebKit 的 img controls 空间照片与全景技术介绍实际发表于 12/18，超出补推窗口；WebMCP 及 HEv3 已报道。不把 WebGPU/WASM 编辑草案日期当作新的能力首发。网络与媒体没有新的经核实重大进展。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/google-ai-edge/LiteRT-LM/pull/5308">LiteRT-LM #5308</a>：12/28 提交的 Gemma 4 全局注意力 INT8 KV 导出候选，支持可选通道均衡；Q/K 增益折叠进权重，V 缩放及输出逆缩放增加两个乘法操作，局部滑动窗口层保持原样。不兼容的 MTP 最后一层全局缓存等配置显式拒绝。工程落地增量，不是新量化理论；未确认合并或实测质量。<a href="https://github.com/ggml-org/llama.cpp/pull/36159">llama.cpp #36159</a>：12/28 重提 Hexagon v69 FP16 HMX 支持，作者在 OnePlus 10 Pro 报告 MUL_MAT 2173/2173、GDN 98/98、FA 3562/3563。详情显示 Closed，不能视为已合并；列表与详情状态不一致，以详情为准，待上游确认。覆盖旧旗舰设备的工程价值高，但非新算法。</p>
+<h2>浏览器 × AI</h2>
+<p>建议在原生端侧 Browser Runtime 研究分阶段调度：短指令、长网页 Prefill、交互 Decode 分别选择计算后端，同时限制和渲染线程竞争 GPU/DRAM。对照全 GPU、全 NPU（支持时）、异构方案，测任务成功率、首字、P95、掉帧、能耗与缓存迁移；WebGPU 不能直接等同于原生 NPU 接口。此为建议 PoC，未实施。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>记忆后置：先保护原本能完成的任务，再引入经验</h3>
+<p><a href="https://arxiv.org/html/2612.41406">Memory in the Last Place</a>（12/24 提交、12/25 公告）：先无记忆求解并测试，失败后才允许无记忆重试及至多一条历史记录进入干净上下文。额外尝试用独立账户预留成本和最坏损失，隐藏测试或人工复核后结算。若余额不足则停止额外尝试。作者在 274 个 MBPP+ 与 108 个 HumanEvalFix 错误函数上离线评估 Qwen3.5-4B、Qwen2.5-1.5B：构造含修复的正确记录在较大模型上相对额外重试净增 0.461 个解/失败任务（95% CI 0.346–0.576）；仅描述错误的记录未给小模型带来显著增益。16 个函数的 400 条重放流中，预算 5 时最大净损失 4.0，无账户时 30.8。保证依赖成本上界、损害上界、正确结算及无跨任务干扰等假设，成本未计入检索与复核，不是通用安全保证；样本弱模型、构造记录、离线重放均限制外推。</p>
+<p>Observe：测试失败；Diagnose：检索可能适用的记录，尚无自动因果诊断；Improve：追加候选而不是覆盖成功答案；Verify：测试和迟到的隐藏验收；Learn：账户结算而非自动进化检索器。建议迁移至浏览器 Skill 复用，确保已通过独立验收的基线不被经验覆盖；对照始终注入、无记忆重试、失败后注入三组，控制总成本并冻结最终确认集。新颖性中高，研究价值高。</p>
+<h3>MO-GEPA：不要把成本和准确率过早合成一个分数</h3>
+<p><a href="https://arxiv.org/html/2612.41428">MO-GEPA</a>（12/24 提交、12/25 公告）在 GEPA 反思式修改基础上强化 Pareto 父代选择及多样性存档，显式保留准确率和成本的多种折中解。作者在两模型三任务的六组合中，五组的前沿指标优于 MO-CAPO 和 NSGA-II-PO；多样性档案少保留 36% prompts、平均保留原候选池训练集前沿 hypervolume 的 99.2%；测试集仍非支配的选中 prompt 为 12/18 次，相比另一 Pareto 变体 7/18。不能理解为准确率提升 99.2%。未证明完整 Harness 递归改进或强模型跨任务迁移。Observe/Diagnose/Improve 为反馈、反思、修改；Verify 为训练及测试前沿；Learn 为候选档案，不是自动改进改进器。新颖性中，研究价值高：冻结正确性门禁后比较 Token、时延和任务质量的 Pareto 前沿，独立保留集只作最终确认。</p>
+<h2>开源与论文</h2>
+<p>推荐阅读 TriDrake DESIGN.md（尤其失败实验与共享带宽）、Memory in the Last Place 第 2.5 节、MO-GEPA 的测试前沿分析。四轮抽样覆盖开放发现、官方入口、社区/论文、已知仓库；arXiv cs.AI/cs.LG/cs.CL 当前 recent 列表最新显示 12/25，不能当作 12/29 新公告。没有穷尽所有仓库、标准差分和网络媒体研究；未独立运行源码或真机测量。</p>
+<h2>今天的一个判断</h2>
+<p>端侧 AI 的资源选择应由任务阶段的真实瓶颈决定，而不是简单叠加 CPU/GPU/NPU；Harness 经验也应在能够提供净收益时才进入决策路径。先保护已经正确的结果，再以可测的成本换取新能力。</p>
