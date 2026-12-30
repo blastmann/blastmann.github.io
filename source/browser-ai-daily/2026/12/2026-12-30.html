@@ -1,0 +1,36 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-30
+date: 2026-12-30 09:48:39
+---
+
+<p><strong>观察窗口：</strong>12/29 09:48–12/30 09:48（北京时间），重要遗漏回溯七日。本期未核实重大浏览器内核或 Web 标准首发。两项重点为 MiniCPM-o 5.5 开放权重和 DSparse 长上下文推测解码；独立跟踪 FastRSI 的低成本推理引擎优化闭环。</p>
+<h2>今天最值得看</h2>
+<h3>MiniCPM-o 5.5：全双工交互从边听边说扩展到边听边执行</h3>
+<p>12/23 首发 API，12/29 开放权重（Apache-2.0）。35B-A3B MoE；OmniAgent-Flow 在同一时间线上分时处理视频、音频、语音输出、非语音推理和工具事件，区别于每次工具调用都暂停对话的串行架构。示例实现将每秒输入、语音生成、非语音生成及工具返回组织为不同阶段。<a href="https://huggingface.co/openbmb/MiniCPM-o-5_5">模型卡</a> · <a href="https://github.com/OpenBMB/MiniCPM-o/blob/main/docs/minicpm_o5dot5_en.md">官方技术说明</a> · <a href="https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf">GGUF</a>。</p>
+<table><thead><tr><th>证据</th><th>结果及边界</th></tr></thead><tbody><tr><td>厂商 M4 iPad 优化</td><td>内存 42.4→7.58 GiB，P95 决策 2.28→0.88s；LES 2.0 与其他内存、量化优化联合收益</td></tr><tr><td>公开 GGUF</td><td>Q4_K_M 主模型 21.2 GB，不包含全部多模态组件与运行状态</td></tr><tr><td>M5 32GB 部署指南</td><td>普通全双工约 0.8s 计算/秒音频；开启工具约 1.25s/秒，语音卡顿，指南要求关闭工具</td></tr><tr><td>SGLang-Omni</td><td>BF16 权重约 72GB；混合线性注意力状态不能从 radix cache 恢复，示例关闭该缓存</td></tr></tbody></table>
+<p><a href="https://github.com/OpenSQZ/MiniCPM-V-CookBook/blob/main/deployment/llama.cpp-omni/minicpmo_5_5_llamacpp_omni.md">Mac 部署指南</a> · <a href="https://sgl-project.github.io/sglang-omni/cookbook/minicpm_o_5_5.html">SGLang-Omni 部署文档</a> · <a href="https://www.reddit.com/r/LocalLLM/comments/1ywth8o/minicpmo_55_vs_gptlive_local_35b_omni_test_on/">社区单张 32GB GPU 初测</a>（自报 841ms/秒输入，尚未独立复跑）。不要把 iPad 的厂商优化数字等同于公开 GGUF 的全功能实测；不要把分时交错理解为硬件同时执行。新颖性中高（已有全双工机制扩展至工具），实测价值非常高。建议测持续音频欠载、用户打断到工具取消的 P95、后台工具完成率和过期动作。</p>
+<h3>DSparse：让并行草稿模型借用目标模型的远程 KV</h3>
+<p>12/28 UTC 提交，12/29 arXiv 公告。传统 DFlash 2 草稿采用局部上下文，容易错过长历史中重复出现的代码、工具参数和文本。DSparse 离线选择四个目标注意力头，每头检索至多八个连续 KV 位置，重新对齐 RoPE 后供草稿层使用；共享一次检索打分，不必为草稿维护完整历史缓存。区别于压缩目标模型 KV，它主要改善草稿预测，最终仍由目标模型按原规则验证。<a href="https://arxiv.org/abs/2612.45354">论文</a> · <a href="https://arxiv.org/pdf/2612.45354">全文，表 1–2 及附录</a>。</p>
+<table><thead><tr><th>模型（六项基准，单请求贪心）</th><th>DFlash 2 Decode / 端到端加速</th><th>DSparse Decode / 端到端加速</th></tr></thead><tbody><tr><td>Qwen3.5-9B</td><td>2.73× / 1.82×</td><td>3.08× / 1.90×</td></tr><tr><td>Kimi-Linear-48B-A3B</td><td>1.17× / 1.11×</td><td>1.40× / 1.23×</td></tr><tr><td>DeepSeek-V4.1-Flash</td><td>1.88× / 1.31×</td><td>2.10× / 1.37×</td></tr></tbody></table>
+<p>均相对各自自回归基线。作者报告相对 DFlash 2 平均接受长度提高 14.9%–21.2%，Decode 加速比提高 11.5%–19.2%。草稿需要训练（每目标约 80 万 Rollout、6 epochs）；检索打分仍随历史长度增长，H100 上 2K→128K 时约 11.44→288.93 μs/轮。DeepSeek 两方法仅 116/433 贪心输出相同，吞吐比较受输出差异影响；不是逐位一致保证。新颖性高，研究价值高，移动端实测仍缺。建议先测工具定义重复较多的长会话，并区分 Decode 与包含 Prefill 的完整延迟。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/30 首次纳入</th><th>成熟度与技术差异</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://huggingface.co/openbmb/MiniCPM-o-5_5">MiniCPM-o 5.5</a></td><td>开放权重，交错推理和工具事件</td><td>公开端侧全功能运行、音频欠载与取消</td></tr><tr><td><a href="https://arxiv.org/abs/2612.45354">DSparse</a></td><td>研究论文，目标 KV 稀疏检索辅助草稿</td><td>草稿权重与代码、移动端带宽收益</td></tr><tr><td><a href="https://arxiv.org/abs/2612.45300">FastRSI</a></td><td>技术报告，按生命周期复用引擎资源与独立冷验收</td><td>可复现代码、跨引擎迁移</td></tr></tbody></table>
+<p>检查 <a href="https://news.ycombinator.com/front?day=2026-12-29">HN 12/29</a>、<a href="https://github.com/trending">GitHub Trending</a>；Marlin-4B 的社区性能宣称尚未充分核实等条件对照，暂不提升为头条。上述重点名称未在远端历史聚合索引中找到，未逐篇全文去重。</p>
+<h2>浏览器技术</h2>
+<p>抽查 <a href="https://groups.google.com/a/chromium.org/g/blink-dev">Blink Intent</a>、<a href="https://developer.chrome.com/blog">Chrome</a>、<a href="https://webkit.org/blog/">WebKit</a>、<a href="https://blog.mozilla.org/performance/">Firefox</a>、<a href="https://blogs.windows.com/msedgedev/">Edge</a>、<a href="https://blogs.opera.com/desktop/">Opera</a>、<a href="https://brave.com/latest/">Brave</a>、<a href="https://www.w3.org/news/">W3C</a>、<a href="https://github.com/whatwg/html/pulls">WHATWG</a>、<a href="https://github.com/tc39/proposals">TC39</a>、<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a>，未核实重大新机制；12/29 GPUWeb 多项为验证步骤或示例修订，不认定为新 API。<a href="https://webrtc.googlesource.com/src.git/+log/refs/heads/main">WebRTC 主线</a>出现 X11 XDamage 推送驱动采集及 XShm 零拷贝封装提交；属于桌面采集工程增量，未审计实际性能或 Chrome 集成状态，不列头条。WASM、网络媒体未确认其他重大首发。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/36245">llama.cpp #36245</a>：12/29 开放候选将 Adreno X1E 2–31 Token 小 Batch 引向 A7 dp4a GEMM，针对推测解码验证宽度。<a href="https://github.com/google-ai-edge/LiteRT-LM/pull/5314">LiteRT-LM #5314</a> 及相关候选推进 NVIDIA continuous batching 的 slot pool 和 executor。均不确认合并或性能收益；列表级跟踪，不当作新算法。</p>
+<h2>浏览器 × AI</h2>
+<p>建议验证全双工浏览器 Agent 的独立执行边界：连续音视频感知、语音输出与异步工具分开调度；工具携带页面版本和任务代号，用户打断后取消未执行操作，并对迟到结果丢弃或重新确认。固定网页任务，比较串行工具调用、异步调用和分时全双工，测语音欠载、任务成功率、过期动作、交互延迟和 J/任务。属于建议 PoC，未实施。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>FastRSI：加速候选验收，而不是每次修改都冷启动整个引擎</h3>
+<p>12/28 提交、12/29 公告。FastRSI 将宿主 GPU 预留、会话权重和编译缓存、Worker 进程组、候选引擎代际分开管理。R2 在静止边界重建调度器、KV 池、计算图等候选状态，复用兼容的权重和 Worker；不兼容修改升级为 R3 进程组重建，复用外部权重库。RevaFX 在虚拟时钟中重放原调度器降低 GPU 试验浪费；获胜候选必须通过全新上游进程 R4 验收。<a href="https://arxiv.org/html/2612.45300v1">完整技术报告</a>。</p>
+<table><thead><tr><th>作者试验</th><th>结果</th></tr></thead><tbody><tr><td>8 候选受控流程</td><td>1564.1→691.3s，2.26×；GPU 利用率中位数 0→48.1%</td></tr><tr><td>511GB 模型切换</td><td>冷启动 317.57s；四次 R2 13.61–30.20s</td></tr><tr><td>五项多小时配对消融</td><td>相对串行冷启动搜索，最终 R4 在线吞吐提升 11.7%–42.9%</td></tr></tbody></table>
+<p>Observe：算子时间、排队及资源状态；Diagnose：调度器重放与瓶颈归因；Improve：代码及配置候选；Verify：热筛选后独立冷进程；Learn：候选记录及模型校准。完整搜索闭环不等于改进器自身递归增强。不是无停机热更新：原服务需静止并让出 GPU；可信实验环境并非敌对代码沙箱；vLLM 验证重点为生命周期，端到端主要使用 SGLang。质量筛选非形式化等价证明。新颖性高，RRSI 基础设施研究价值非常高。可迁移思路：浏览器测试复用不可变网页记录、构建缓存及设备，但候选状态必须隔离，最终使用新进程、干净 Profile、独立任务确认。按相同时间与 Token 预算对照冷启动、分层复用、异步重叠，观察每小时有效候选及最终真实收益。</p>
+<h3>补充：隐蔽错误环境中的持续随机审核</h3>
+<p><a href="https://arxiv.org/html/2612.45280v1">The Cost of Autonomy for AI Agents with Hidden Errors</a>（12/28 提交，12/29 公告）证明在错误率不可预测变化的假设下，历史良好记录不足以保证累计损失预算，需要随机审核与准备金。作者构造流中每 20 次固定审核的规则 100% 越界，等频秘密随机审核的各控制器越界不超过 0.1%；真实模型决策重放中，从容易转为困难后，符合论文约束的控制器最高越界 2.4%。属于理论与离线压力测试，非真实浏览器上线验证；依赖损失定义、审核质量及模型假设，且安全可能牺牲自治率。建议将随机独立复核用于持续运行的低风险 Browser Agent；高风险动作仍需事前授权。新颖性中高，评估器研究价值高；尚非完整自主改进闭环。</p>
+<h2>开源与论文</h2>
+<p>推荐精读 MiniCPM-o 5.5 模型卡与 Mac 部署指南、DSparse 表 1–2 及附录 C、FastRSI 第 4、7、8 节、隐蔽错误论文第 4、6 节。完成四轮抽样检索，arXiv cs.AI/cs.LG/cs.CL/cs.DC 已更新至 12/29。未穷尽标准差分、所有新仓库和网络媒体论文；仅按历史索引去重，未独立编译或运行模型、未真机复测。</p>
+<h2>今天的一个判断</h2>
+<p>将可复用的昂贵状态与必须独立验证的候选状态分离，是实时 Agent 与自动优化系统的共同架构问题。交互系统需要优先保障语音和用户控制，推理系统应复用有价值的历史，优化系统则必须用干净环境验证最终候选。不能用复用带来的吞吐收益代替正确性证明。</p>
