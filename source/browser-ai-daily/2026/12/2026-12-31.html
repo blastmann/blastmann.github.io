@@ -1,0 +1,35 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2026-12-31
+date: 2026-12-31 09:35:35
+---
+
+<p><strong>观察窗口：</strong>12/30–12/31（北京时间），重要遗漏回溯七日。重点为 Unute 的可信 Wasm 编译和 CacheSplice 的分位宽 KV 验证；另跟踪多 Agent 服务调度、独立浏览器及记忆污染诊断。数据为作者报告，未独立复跑。</p>
+<h2>今天最值得看</h2>
+<h3>Unute：形式化证明必须建立在独立可信的规范之上</h3>
+<p>12/26 UTC 提交、12/30 HN 传播，UC San Diego 与 UT Austin。Unute 是 Wasm 1.0 到 C 的编译器，在 Rocq 中复用独立开发的 WasmCert-Coq 和 CompCert 语义，证明功能正确性及隔离性质。早期完全由 Agent 主导的 W2F 尽管拥有约 10 万行机械检查通过的证明并通过规范测试，规范本身仍有错误。研究者改为人工编写约 2449 行规范，Agent 完成约 5 万行证明，并检查前提可满足性，避免不可能成立的前提使证明失去意义。<a href="https://arxiv.org/html/2612.42643v1">原文（第 4–6 节）</a>。</p>
+<table><thead><tr><th>SPEC CPU2006 相对原生执行耗时（越低越好）</th><th>倍数</th></tr></thead><tbody><tr><td>wasm2c</td><td>1.13</td></tr><tr><td>Unute + 常规 C 编译器</td><td>1.18</td></tr><tr><td>Wasmtime</td><td>1.46</td></tr><tr><td>Unute + CompCert</td><td>2.75</td></tr></tbody></table>
+<p>两种 Unute 后端的信任边界不同：普通 C 编译器路径仍信任 Clang/GCC；CompCert 路径提供更强保证，仍有宿主、运行时及工具链假设。作者报告证明会话成本约 903 美元、Agent 活跃 20.1 小时、总墙钟 158.8 小时。一次固定定理的 Agent 优化约 2.5 小时，在常规后端使 SPEC/PolyBench 分别加速 1.35/1.22 倍。新颖性高（可信编译与人机分工）；值得研究非常高。不是浏览器 JIT 或全部现代 Wasm 特性的证明，也不是完全自主 RSI。建议先对独立 Wasm 工具或安全关键纯函数建立人工审核的契约、可满足性与反例测试，再允许 Agent 优化。</p>
+<h3>CacheSplice：推测草稿与验证共享低位宽 KV，并按需恢复精度</h3>
+<p>12/28 UTC 提交，12/30 cs.DC 公告，University of Maryland。将 KV 的 2/4 位草稿数据放在 GPU，其余位放在主存；验证时只为重要位置恢复剩余位，其余位置保持低精度。相比 DSparse（增强独立草稿模型的历史访问）和 ZipBack（无损写回），这里改变的是同模型草稿及近似验证的精度与数据搬运策略。<a href="https://arxiv.org/html/2612.45583v1">论文（第 3–5 节）</a>。</p>
+<table><thead><tr><th>Llama 3.1 8B / A100 40GB</th><th>32K</th><th>64K</th><th>128K</th></tr></thead><tbody><tr><td>vLLM 最大并发请求</td><td>4</td><td>2</td><td>1</td></tr><tr><td>CacheSplice</td><td>18</td><td>11</td><td>5</td></tr><tr><td>峰值吞吐比</td><td>2.5×</td><td>3.2×</td><td>3.3×</td></tr><tr><td>单请求吞吐比</td><td>约 1.0×</td><td>1.1×</td><td>1.3×</td></tr></tbody></table>
+<p>作者报告 GPU KV 占用最高降至约 1/5.5，长上下文基准质量接近全精度；稀疏验证不等价于完整精度验证，不能宣称逐 Token 无损。主要吞吐收益来自并发容量，非单用户速度；CPU 主存仍需保存剩余位。新颖性高，端侧研究价值高：Apple 统一内存不同于 PCIe GPU，需同时测实际峰值、内存流量、P95 及质量，不直接外推 A100 结果。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>12/31 首次纳入本期</th><th>差异与成熟度</th><th>跟踪信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.42643">Unute</a></td><td>可信规范复用、研究编译器</td><td>现代 Wasm 特性、独立证明复跑</td></tr><tr><td><a href="https://arxiv.org/abs/2612.45583">CacheSplice</a></td><td>精度分层与选择性恢复、研究实现</td><td>源码、统一内存实测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.46239">Cast</a></td><td>按 Agent 角色组织推理服务实例、预印本</td><td>不同负载及模型复测</td></tr><tr><td><a href="https://gettab.dev/">Tab.</a></td><td>Rust 独立引擎，12/30 pre-alpha 数据，非仓库首发</td><td>源码可审计性、外部 WPT、真实网页</td></tr><tr><td><a href="https://arxiv.org/abs/2612.47006">MemResidue</a></td><td>配对记忆风险传播基准</td><td>强模型及真实任务迁移</td></tr></tbody></table>
+<p>Tab. 自建 JS、CSS、布局与绘制，复用 html5ever、wasmi、Cranelift 等组件。项目报告单会话 34.2MB，Chrome 独立进程 227.3MB、共享上下文 79MB；但重网页 load 为 1675ms 对 667ms。12/30 自报 WPT rendering 91.91%。冷启动比较的 MCP 响应与 CDP 端口就绪不完全同义，未确认完整引擎公开源码和独立复测。新颖性暂定中，观察价值高，不列头条。<a href="https://gettab.dev/">官方数据</a>。TriDrake 12/30 再次传播，12/29 已报道；mofumofu RDNA4 性能宣传尚缺独立等条件验证，不列头条。<a href="https://github.com/qweqweewqe7-create/mofumofu">mofumofu 源码入口</a>。</p>
+<h2>浏览器技术</h2>
+<p><a href="https://ladybird.org/posts/windows-alpha/">Ladybird 2026.53.0</a>：12/30 首次提供原生 Windows x64 Alpha，同一引擎使用 Direct3D 绘制、GPU 视频解码及网页沙箱。平台移植不是新算法，但扩大跨平台验证范围；官方不承诺 Alpha 安全性。新颖性中低、工程跟踪价值高。抽查 <a href="https://groups.google.com/a/chromium.org/g/blink-dev">Chromium Intent</a>、<a href="https://developer.chrome.com/blog">Chrome</a>、<a href="https://webkit.org/blog/">WebKit</a>、<a href="https://blog.mozilla.org/performance/">Firefox</a>、<a href="https://blogs.windows.com/msedgedev/">Edge</a>、<a href="https://blogs.opera.com/desktop/">Opera</a>、<a href="https://brave.com/latest/">Brave</a>、<a href="https://www.w3.org/news/">W3C</a>、<a href="https://github.com/whatwg/html/pulls">WHATWG</a>、<a href="https://github.com/tc39/proposals">TC39</a>、<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a>，未核实过去24小时内新的重大主流内核或标准机制。网络与媒体专项覆盖有限。</p>
+<h2>端侧 AI</h2>
+<p><a href="https://github.com/ggml-org/llama.cpp/pull/36340">llama.cpp #36340</a>（12/30 开放候选）：X1E 少 Token batch 的 row-shared F32 GEMV；<a href="https://github.com/ggml-org/llama.cpp/pull/36326">#36326</a>：Vulkan subgroup softmax 优化。均仅列表核查，不确认性能或合并。<a href="https://github.com/google-ai-edge/LiteRT-LM/pulls">LiteRT-LM</a> 新候选以修复及依赖维护为主，未提升为新机制。</p>
+<h2>浏览器 × AI</h2>
+<p><a href="https://arxiv.org/html/2612.46239v1">Cast</a>（12/29 UTC 提交、12/30 公告，KAIST）将重复调用的 Agent 角色分配到合适的推理实例，联合预测前缀缓存存活、未命中 Prefill 与 Decode 干扰，以及 MoE 专家共享；随负载变化调整分组。四项多 Agent 工作流中，作者报告相对 Agentix 平均调用延迟最高降低 44%、任务完成时间最高降低 42%。研究新颖性中高；端云调度研究价值高。不是本地手机或任意模型的已证实收益。建议固定模型及任务，对比随机路由、仅缓存亲和路由及联合代价路由，测缓存命中、P95、成功任务成本。尚未实施。</p>
+<h2>Browser Self-Improvement</h2>
+<p>Unute 提供人工固定规范、Agent 修改代码与证明、Rocq 机械检查、测试及性能对照的部分改进闭环。Observe：失败测试及性能数据；Diagnose：人工和 Agent；Improve：代码与证明；Verify：冻结定理及测试；Learn：修订记录，未证明自动经验回流或改进器递归增强。可迁移至浏览器安全关键模块，先确保定理表达真实需求。</p>
+<h3>MemResidue：当当前任务成功时，记忆仍可能保留风险</h3>
+<p>12/29 UTC 提交、12/30 公告。三阶段任务中先形成经验，再隐藏原始来源，配对比较保留与删除该记忆载体对后续写入及行为的影响。18 个模型、191 个案例的原始评分配置下，Answer/Execution 的风险形成率分别 65.1%/32.6%；保留载体使第二代记忆残留增加 12.2/5.8 个百分点。论文还测试 A-MEM、A-MemGuard、Mem0，并用人工重建及受控干预辅助验证。<a href="https://arxiv.org/html/2612.47006v1">原文</a>。</p>
+<p>风险状态不是已发生伤害；评估不能定位所有危险片段。Observe、Diagnose、Verify 有配对诊断证据；Improve 仅防御干预对照，Learn 尚未形成自主治理闭环。新颖性中高，RRSI 研究价值非常高。建议为经验条目保存来源和依赖，在冻结确认集之外增加保留/移除配对重放，分别测状态污染和任务结果；不允许候选改写最终评分器。</p>
+<h2>开源与论文</h2>
+<p>优先精读 Unute 第 5–6 节、CacheSplice 第 3–5 节、Cast 第 4–5 节、MemResidue 第 3–6 节。已抽样检索开放发现、官方发布、社区论文和已知仓库，arXiv cs.AI/cs.LG/cs.DC/cs.PL 列表截至 12/30；检查 <a href="https://news.ycombinator.com/front?day=2026-12-30">HN</a> 与 <a href="https://github.com/trending">Trending</a>。历史去重基于远端索引，不是全文；未穷尽新仓库、网络媒体研究和规范差分，未独立编译、真机实测或复跑证明。</p>
+<h2>今天的一个判断</h2>
+<p>验证机制的独立性比验证规模更重要。固定可信规范，允许 Agent 改实现与证明；同时检查规范前提是否真实、是否能抓住反例。对于端侧 AI，优化后的近似验证要与全精度独立确认区分。对于 RRSI，除了测试通过率，还需要验证器自身的反例检出率、经验污染差分和跨任务迁移。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
