@@ -1,0 +1,35 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2027-01-01
+date: 2027-01-01 09:46:22
+---
+
+<p><strong>观察窗口：</strong>12/31–01/01（北京时间），重要遗漏回溯七日。两项重点为 BrowSA 语义稀疏注意力与 AgentSession 增量会话协议。数据均来自论文作者，未独立复跑。</p>
+<h2>今天最值得看</h2>
+<h3>BrowSA：让网页语义边界决定注意力及 KV 物理布局</h3>
+<p>12/30 UTC 提交，12/31 公告。传统固定块稀疏注意力可能拆散 DOM 元素的标识、属性、标签和文字，并读入同页无关内容。BrowSA 按网页及提示词结构分块，对不同长度的块校准评分，再将可能共同选择的块排入 KV 物理页，减少无用读取。它不是 DOM 文本预先裁剪，也不是 DSparse 的草稿模型检索。<a href="https://arxiv.org/html/2612.47797">原文</a>。</p>
+<table><thead><tr><th>Qwen3-32B / B200</th><th>Dense</th><th>Quest</th><th>BrowSA</th></tr></thead><tbody><tr><td>WebVoyager Pass@3（643任务，稀疏比12.5%，页64）</td><td>46.2%</td><td>40.7%</td><td>50.7%</td></tr><tr><td>相同稀疏访问Token数的TPOT（Dense访问全部）</td><td>33.02ms</td><td>18.89ms</td><td>18.26ms</td></tr></tbody></table>
+<p>GAIA 90任务、页32、6.25%选择预算，Quest 32.2%、换评分34.4%、缩短固定块37.8%、语义块40.0%、再加入打包44.4%，Dense 37.8%。最高68%是含评分选择的注意力路径降幅，不是整任务加速。固定目标Token比例下，打包减少约10.1–12.1%读取页；固定页预算下主要改善选中内容质量。所有实验关闭前缀缓存，Pass@3不是单次成功率；尚无手机实测或独立复现。新颖性高，实测价值非常高：浏览器输出结构化节点边界，Runtime保留逻辑位置与物理映射，对照相同页预算、真实任务、P95、能耗及正确性。</p>
+<h3>AgentSession：将多轮推理会话变成有生命周期的服务对象</h3>
+<p>12/30 UTC 提交，12/31 公告。区别于单纯前缀缓存：客户端只发送消息增量，ContextLease 管理会话及失效，服务端拼接规范化Token后缀（包括工具JSON），不匹配时确定性重同步。<a href="https://arxiv.org/html/2612.48137">原文</a>。</p>
+<table><thead><tr><th>Qwen4-35B-A3B / A100 80GB，38K上下文</th><th>完整重发</th><th>AgentSession</th></tr></thead><tbody><tr><td>客户端传输</td><td>121.7KB</td><td>1.69KB</td></tr><tr><td>TTFT中位数</td><td>390.0ms</td><td>253.2ms</td></tr></tbody></table>
+<p>BFCL前20个多轮任务：单请求传输中位数25.4KB降至0.71KB；252个增量组请求无错误或重同步，但任务轨迹分叉，墙钟38.17s对39.09s，不能声称整任务加速。默认和native模式284/284 token级检查通过，opt-in streaming为282/284。单进程原型缺少鉴权、TLS、崩溃恢复，超额会话会反复驱逐。新颖性中高，端云实测价值非常高。建议固定完整输入及模型，在弱网下测试增量消息、断线恢复、缓存驱逐与P95 TTFT，不以减少传输字节推断同比减少计费Token。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>01/01首次纳入</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.47797">BrowSA</a></td><td>语义分块及KV布局；预印本</td><td>源码、前缀缓存、移动GPU复测</td></tr><tr><td><a href="https://arxiv.org/abs/2612.48137">AgentSession</a></td><td>增量会话协议；研究原型</td><td>鉴权、恢复、并发准入</td></tr><tr><td><a href="https://github.com/sanderlingbrowser/sanderling">Sanderling</a></td><td>12/26公开预览；Servo加自有Rust JS与WebGL实现</td><td>独立WPT、安全及复杂网页验证</td></tr></tbody></table>
+<p>Sanderling 在12/30社区更新报告 test262 54,110/54,111，作者多为1–3次测试，且部分在旧版本执行。复用 Servo 而非从零内核，Rust 不等于安全，官方明确不适合敏感账号。新颖性中，跟踪价值高，暂不列头条。<a href="https://www.reddit.com/r/madeinrust/comments/1ywvsbl/sanderling_a_100_rust_browser_with_its_own/">作者社区更新</a>。Ladybird Windows Alpha 已于12/31报道，不重复。</p>
+<h2>浏览器技术</h2>
+<p>抽查 <a href="https://groups.google.com/a/chromium.org/g/blink-dev">Chromium Intent</a>、<a href="https://developer.chrome.com/blog">Chrome</a>、<a href="https://webkit.org/blog/">WebKit</a>、<a href="https://blog.mozilla.org/performance/">Firefox</a>、<a href="https://blogs.windows.com/msedgedev/">Edge</a>、<a href="https://blogs.opera.com/desktop/">Opera</a>、<a href="https://brave.com/latest/">Brave</a>、<a href="https://www.w3.org/news/">W3C</a>、<a href="https://github.com/whatwg/html/pulls">WHATWG</a>、<a href="https://github.com/tc39/proposals">TC39</a>、<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a>及<a href="https://webrtc.googlesource.com/src.git/+log/refs/heads/main">WebRTC主线</a>。未核实符合头条门槛的新主流浏览器底层机制，WebMCP、Threaded Animations已报道；WebGPU 12/28编辑草案日期不等于新功能发布。网络媒体专项覆盖有限。</p>
+<h2>端侧 AI</h2>
+<p>12/31 <a href="https://github.com/ggml-org/llama.cpp/pull/36457">llama.cpp #36457</a> WebGPU RWKV_WKV6 支持、<a href="https://github.com/ggml-org/llama.cpp/pull/36440">#36440</a> Metal量化矩阵乘法64×64 tile、<a href="https://github.com/ggml-org/llama.cpp/pull/36448">#36448</a> Magnitude Elastic EQ1–EQ8 CPU/CUDA 候选，均仅开放PR列表核查，未审计实现、性能或合并。<a href="https://github.com/google-ai-edge/LiteRT-LM/pulls">LiteRT-LM</a>只读嵌入表等候选未达到头条门槛。AMD 12/30 <a href="https://www.amd.com/en/blogs/2026/run-muse-glimmer-15-on-amd-ryzen-ai-max-agentic-pcs.html">Glimmer 1.5部署报告</a>为厂商初测，不作为新算法。</p>
+<h2>浏览器 × AI</h2>
+<p>建议将 BrowSA 与 AgentSession 分开做消融：固定DOM序列化、模型和任务；先测完整重发与增量协议，再测Dense、固定块与语义块注意力。端侧负责节点语义和状态版本，云端负责KV布局和会话租约。分别记录传输字节、TTFT、TPOT、任务成功率、重同步率；不能用协议优化替代权限验证。此为PoC建议，尚未实施。</p>
+<h2>Browser Self-Improvement</h2>
+<h3>离线回放可能选错 Agent</h3>
+<p>12/28 UTC 提交，七日补推。<a href="https://arxiv.org/abs/2612.45616">When Offline Evaluation Picks the Wrong In-Context Agent</a> 区分不会收集有效证据与不会解读自己收集的证据。BoxingGym 一个环境中，300个新任务上离线选出的模型错误为在线选出模型的1.7倍；其他模型池也有差距很小的反例。作者回放10%完整在线预算的successive halving避免故障定位的选择失败，但该故障定位原差异未达到校正后的显著性阈值。Observe/Diagnose/Verify有证据，Improve是筛选策略调整，Learn未形成递归闭环。新颖性中高，研究价值很高。建议先固定轨迹低成本筛选，再让候选自行探索，使用独立保留任务和等总预算验收。这里在线指交互环境闭环运行，不必是真实生产流量。</p>
+<h3>执行前复核需要新的有效信息</h3>
+<p>12/30 UTC 提交。<a href="https://arxiv.org/abs/2612.48948">When a Second Look Helps Tool-Using Agents</a> 在五个开权重模型的受控实验中，BFCL即使准确定位错误调用，无新增信息复核仅提高3个百分点，替换为正确调用的理想对照提高39个百分点。作者策略使Qwen3-8B成功率18.1%→39.3%，但零售任务收益不可靠。工具试运行的明确错误信息有帮助；语义错误但可执行的调用尚无通用有效提示。Observe/Diagnose/Verify具备，Improve为人工构造检查策略，Learn未自动实现。新颖性中，研究价值高。浏览器可以暴露无副作用的参数、状态版本及权限检查，同时对真实意图采用独立验收。</p>
+<h2>开源与论文</h2>
+<p>优先精读 BrowSA 第3–4节、AgentSession 第3、6、9节，以及离线评估与执行前复核两篇论文。检查 <a href="https://news.ycombinator.com/front?day=2026-12-31">HN</a>、<a href="https://github.com/trending">Trending</a>、arXiv cs.AI/cs.CL/cs.DC 12/31列表、厂商公开入口及已知Runtime PR。历史索引无同名条目，未逐篇全文去重；未穷尽全部新仓库、标准差分、网络媒体研究，未独立编译、复跑或真机实测。</p>
+<h2>今天的一个判断</h2>
+<p>浏览器与推理服务不应仅通过越来越长的文本接口交换状态。将DOM语义边界、逻辑Token位置和会话生命周期作为显式契约，可能同时降低访存及端云传输开销；正确性需要独立验证，尤其不能用固定日志回放替代候选自主收集证据后的闭环评估。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
