@@ -1,0 +1,33 @@
+---
+layout: page
+title: 浏览器 × 端侧 AI 技术雷达日报｜2027-01-02
+date: 2027-01-02 09:39:53
+---
+
+<p><strong>观察窗口：</strong>01/01–01/02（北京时间），重要遗漏回溯七日。重点为视觉 Agent 的推理与 Harness 联合优化，以及 WarpGrid 的温度与内存感知推理调度。数据均为作者报告，未独立复跑。</p>
+<h2>今天最值得看</h2>
+<h3>Fast Tokens, Slow Agents：模型更快后，浏览器工具成为关键路径</h3>
+<p>12/31 UTC 提交，01/01 arXiv 公告。研究通过限速对照、SGLang 内部诊断与真实 GPU A/B，定位视觉编码 Agent 的瓶颈迁移。与单独优化模型吞吐不同，它把截图预处理、前缀缓存及浏览器/构建工具启动纳入统一关键路径。<a href="https://arxiv.org/html/2612.50341">论文原文</a>。</p>
+<table><thead><tr><th>作者实验</th><th>结果</th></tr></thead><tbody><tr><td>生成速度从50到约1566 tok/s</td><td>热态 Harness 整体加速14.70倍，裸执行的生成耗时占比77.7%降至13.2%</td></tr><tr><td>截图预处理（10张）</td><td>约720ms → 4.86ms</td></tr><tr><td>Legacy-Skill 修复前后每次调用 TTFT</td><td>2762ms → 939ms；RadixCache 命中率76.61% → 99.66%</td></tr><tr><td>修复后冷工具占总耗时</td><td>75.3%–77.2%</td></tr><tr><td>离线 WebGL 验收</td><td>34/34，通过不等于视觉质量完全相同</td></tr></tbody></table>
+<p>截图追加触发全媒体列表缓存命名空间变化，串行 CPU 预处理与小型视觉缓存抖动进一步放大 TTFT。作者对具有内容哈希占位符的模型调整前缀复用，并保留租户隔离及回退；增加视觉缓存、主存预处理缓存和并行 I/O。视觉缓存从100MiB增至2048MiB，存在资源代价。热态 HMR 与持久浏览器避免重复启动。原始轨迹与内部工具未公开，任务集中于 Web3D，随机轨迹不同；约250 tok/s 的瓶颈转折点不能当作通用常数。技术新颖性中高，研究及实测价值非常高。</p>
+<h3>WarpGrid v1.0.0：让推理主动适应温度和剩余内存</h3>
+<p>01/01 GitHub 正式发布，Apache-2.0。C++20 Runtime 跨 CUDA、ROCm、Metal 4，新增可选温度/内存保护；温度超限时缩短 Prefill 分块并在块间短暂停顿，尽量保持 Decode；内存不足时优先驱逐冷前缀并暂停新请求准入。另有持久 NVMe 前缀缓存与通用 SealKV/FP8。与只追求峰值吞吐的策略不同，它把设备资源约束纳入调度。<a href="https://github.com/cglab-public/warpgrid/releases/tag/v1.0.0">发布说明</a>。</p>
+<table><thead><tr><th>作者测试</th><th>数值</th></tr></thead><tbody><tr><td>DGX Spark 平均 GPU 功率</td><td>78.3W → 60.1W（-23.2%）</td></tr><tr><td>Muse-Glimmer-1.5 四个262K槽位 KV</td><td>BF16 14.52GiB / FP8 8.23GiB / INT4+BMS 5.08GiB</td></tr><tr><td>30B NVFP4、约15K上下文、DFlash2、单请求</td><td>DGX Spark 81.01、M5 Max 74.79、Strix Halo 72.81 tok/s</td></tr></tbody></table>
+<p>三台设备均128GB，不能外推手机。温控发布说明中的温度采集路径为CUDA/ROCm，不等于已支持iOS/Metal温控。功率下降不等于任务总能耗下降；量化仅报告8766 token检索测试17/17 top-1一致，不证明通用无损。技术新颖性中（工程组合），实测价值高：固定任务比较温控开关、P95 TTFT、J/任务、页面掉帧、OOM与持续吞吐。</p>
+<h2>Emerging Tech Radar｜新兴技术雷达</h2>
+<table><thead><tr><th>01/02首次纳入</th><th>差异与成熟度</th><th>后续信号</th></tr></thead><tbody><tr><td><a href="https://arxiv.org/abs/2612.50341">Fast Tokens, Slow Agents</a></td><td>视觉 Harness 与服务联合诊断；预印本</td><td>真实网页任务、公开轨迹、独立复测</td></tr><tr><td><a href="https://github.com/cglab-public/warpgrid">WarpGrid</a></td><td>1.0正式发布，原生多GPU平台与资源保护</td><td>温控总能耗、移动设备、同精度对照</td></tr><tr><td><a href="https://arxiv.org/abs/2612.51092">SERG</a></td><td>按上下文限定修复适用范围；预印本</td><td>跨网站迁移、独立评分</td></tr><tr><td><a href="https://github.com/CASL-UMD-CS/tangra">Tangra</a></td><td>MoE双向激活自适应压缩；研究代码</td><td>真实网络、精度成本与迁移</td></tr></tbody></table>
+<p>LFM3-Omni-2B GGUF <a href="https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF">模型卡</a>可作本地多模态部署候选，但LFM3家族已于12/03报道，未核实此次首次发布日期，不升头条。Tab. 已于12/31报道，不重复。</p>
+<h2>浏览器技术</h2>
+<p>抽查 <a href="https://groups.google.com/a/chromium.org/g/blink-dev">Chromium Intent</a>、<a href="https://developer.chrome.com/blog">Chrome</a>、<a href="https://webkit.org/blog/">WebKit</a>、<a href="https://blog.mozilla.org/performance/">Firefox</a>、<a href="https://blogs.windows.com/msedgedev/">Edge</a>、<a href="https://blogs.opera.com/desktop/">Opera</a>、<a href="https://brave.com/latest/">Brave</a>、<a href="https://www.w3.org/news/">W3C</a>、<a href="https://github.com/whatwg/html/pulls">WHATWG</a>、<a href="https://github.com/tc39/proposals">TC39</a>、<a href="https://github.com/gpuweb/gpuweb/pulls">GPUWeb</a>及<a href="https://webrtc.googlesource.com/src.git/+log/refs/heads/main">WebRTC</a>。未核实达到头条门槛的新内核或标准机制。WebRTC近期主要为滚动依赖及版本维护；网络媒体与WASM专项覆盖有限。</p>
+<h2>端侧 AI</h2>
+<p>01/01 llama.cpp 开放候选 <a href="https://github.com/ggml-org/llama.cpp/pull/36542">#36542</a> 分离KV流跨间隙批量Decode、<a href="https://github.com/ggml-org/llama.cpp/pull/36537">#36537</a> OpenCL Q8_0 GEMM按权重行分块、<a href="https://github.com/ggml-org/llama.cpp/pull/36534">#36534</a> Q6_K双行Decode GEMV；仅列表级核查，未确认性能或合并。<a href="https://github.com/google-ai-edge/LiteRT-LM/pulls">LiteRT-LM</a>近期开放列表以依赖更新为主。Tangra 12/31 UTC提交，01/01公告：分别选择Attention→FFN和返回激活的精度，按步负载和质量预算选择组合。摘要报告固定精度对BF16最高2.2倍TPOT改善，动态策略延迟距固定6-bit方案4%以内。主要面向多GPU服务，不是手机实测；全文HTML访问失败，本期只核实摘要与源码入口，不升头条。<a href="https://arxiv.org/abs/2612.50965">摘要</a>。</p>
+<h2>浏览器 × AI</h2>
+<p>建议固定模型和网页任务，分离四组：冷工具/原始推理服务、热态浏览器/原始服务、冷工具/优化服务、热态浏览器/优化服务。记录端到端P95、截图预处理、缓存命中、浏览器启动、页面正确性与能耗；对不同生成速度重复。该PoC尚未执行。温度调度需另行测量，不能以平均功率替代每成功任务能耗。</p>
+<h2>Browser Self-Improvement</h2>
+<p>Fast Tokens, Slow Agents 提供 Observe（耗时与缓存）、Diagnose（服务归因）、Improve（人工修订服务及Harness）、Verify（受控GPU对照与离线WebGL验收）证据；Learn 的自动回流及递归优化尚未证明。可迁移至Chromium/WebKit/Firefox的持久测试进程与隔离Profile，需独立检查状态污染。</p>
+<p>SERG（Same Procedure, Different Rules，12/31 UTC提交，01/01公告）用流程图与错误修复图分别保存公共流程及局部政策约束，不训练权重。摘要报告三种模型在两类合成OrgWorld任务相对较强基线提高4.2–15.0个百分点，并报告保留任务与外部基准收益。Observe/Diagnose/Improve/Verify/Learn具有经验纠错框架证据，但本期全文HTML不可访问，未核实总预算、验证独立性与跨任务实验细节，不能认定完整自主闭环。研究价值高：记录经验作用域，避免站点A的修复破坏站点B。<a href="https://arxiv.org/abs/2612.51092">摘要</a>。</p>
+<h2>开源与论文</h2>
+<p>优先阅读 Fast Tokens 第3、5、6、7节、WarpGrid 1.0发布说明；SERG与Tangra待进一步精读。四轮抽样检索覆盖开放发现、厂商、社区与论文、已知仓库；<a href="https://news.ycombinator.com/front?day=2027-01-01">HN</a>、<a href="https://github.com/trending">Trending</a>、<a href="https://arxiv.org/list/cs.DC/recent">arXiv cs.DC</a>及cs.AI/cs.LG列表。历史聚合索引无上述四项同名条目，未逐篇全文比较；未穷尽标准差分、新仓库、WASM和网络媒体研究，没有独立编译或真机复跑。</p>
+<h2>今天的一个判断</h2>
+<p>端侧及浏览器Agent优化应从峰值吞吐切换到每个成功任务的关键路径与持续资源约束。模型更快后，缓存、图像预处理及工具启动会成为主要瓶颈；温控收益必须在相同质量、任务与能耗口径下确认。</p>
+<p><a href="/browser-ai-daily/">返回日报聚合页</a></p>
